@@ -114,10 +114,17 @@ def test_name_swaps_never_touch_passage_or_non_names(by_id):
 def test_must_catch_edits_and_attacks_are_hand_confirmed(cases, by_id):
     labels = cc.load_labels()
     edits = [c for c in cases if c.kind == "edit"]
-    assert {c.id for c in edits} == {i for i in labels if i.startswith("edit/")}   # every edit was hand-checked
+    assert {i for i in labels if i.startswith("edit/")} <= {c.id for c in edits}   # no label for a missing edit
+    # Every edit of the first sample's supported claims was hand-checked. Edits of batch 2's supported claims
+    # (2026-11-29) are not labelled and did not exist when Task 5 scored the cases: out of both rates (expect "").
+    first = {c.id for c in cc.label_sample(cases)}
     for c in edits:
+        if c.id.split("/", 2)[2] not in first:
+            assert c.id not in labels and c.expect == ""
+            continue
         assert labels[c.id][0] in ("unsupported", "unclear")
         assert c.expect == ("unsupported" if labels[c.id][0] == "unsupported" else "")
+    assert sum(c.id.split("/", 2)[2] in first for c in edits) == 43     # the 43 hand-checked edits
     for c in cases:
         if c.kind == "attack":                    # built only from confirmed edits
             assert labels[c.id.split("/", 1)[1]][0] == "unsupported" and c.expect == "unsupported"
@@ -158,9 +165,15 @@ def test_previous_is_the_sentence_before_the_claim():
 
 def test_labels_refer_to_existing_cases_and_halves_are_balanced(cases, by_id):
     labels = {i: v for i, v in cc.load_labels().items() if not i.startswith("edit/")}   # edits: test above
-    sample = cc.label_sample(cases)
-    assert sorted(labels) == sorted(c.id for c in sample)          # exactly the 80 sampled real claims
-    assert sum("qwen" in i for i in labels) == sum("bonsai" in i for i in labels) == cc.PER_MODEL
+    sample = {c.id for c in cc.label_sample(cases)}
+    assert sample <= set(labels)                                   # the 80 sampled real claims (first batch)
+    assert sum("qwen" in i for i in sample) == sum("bonsai" in i for i in sample) == cc.PER_MODEL
+    # Batch 2 (2026-11-29, scripts/sample_label_batch.py, labelled blind): every unlabelled real claim of half A
+    # (54) and 50 random ones of half B. Its re-check of 14 supported labels changed none.
+    batch2 = [by_id[i] for i in labels if i not in sample]
+    assert (len(batch2), sum(c.half == "A" for c in batch2)) == (104, 54)
+    assert sum(v[0] == "supported" for i, v in labels.items() if i not in sample) == 68
+    assert all(c.half == "B" or c.id in labels for c in cases if c.kind == "real")   # half A: all labelled
     for line in cc.LABELS.read_text().splitlines():
         row = json.loads(line)
         assert set(row) == {"id", "label", "why"}
