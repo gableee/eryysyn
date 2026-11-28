@@ -7,7 +7,10 @@ pydantic
 pydantic-settings
 pymupdf
 sentence-transformers
-transformers   # app/rag/chunk.py counts tokens with the bge tokenizer
+transformers   # app/rag/chunk.py counts tokens with the bge tokenizer; app/rag/check.py runs the fact-check models
+torch          # app/rag/check.py runs the fact-check models (pinned build is CUDA)
+safetensors    # app/rag/check.py reads model weights as plain tensors (no pickled code)
+huggingface_hub  # app/rag/check.py downloads one weights file at a pinned commit
 supabase
 psycopg[binary]
 psycopg-pool
