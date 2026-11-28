@@ -113,6 +113,28 @@ honest.
 - Runs as a separate script on project data; the app is not touched until the record is written.
 - Record: `docs/experiments/2026-11-28-claim-checker.md` with the numbers and the pick.
 
+### Owner decision after the first measurement (2026-11-29): "catch most" + more labels
+
+The first measurement was NO PASS: catching *every* must-catch case cost 53% false alarms with the best model
+(MiniCheck RoBERTa); at 10% false alarms it caught 127 of 137. The owner chose options 1 + 3 of the record:
+
+- **More labels first (3).** Label every unlabelled real claim of half A (57) and 50 random ones of half B (fixed
+  seed), and re-check the supported labels every model scored low (d2, p04, p05) together with the same number of
+  random other supported labels. Labels are made **blind**: the labeller sees claim and passage only, never a
+  checker score (otherwise labels drift toward what the models say). The owner spot-checks 10 new labels before the
+  numbers are recomputed.
+- **"Catch most" (1).** The rule "every must-catch case caught" becomes a **catch-rate floor of 90%**:
+  - on half A, T is the **highest** (strictest) threshold whose false alarms on A's supported cases are at most 10%;
+  - confirmed on half B: catch rate at least 90% **and** false alarms at most 10%, both counted as the student sees
+    them (a claim passes if any cited passage or the joined passages score >= T);
+  - fits beside qwen and under 0.5 s added, as before. Pick: highest catch rate on all must-catch cases at its T,
+    then fewer false alarms, then less memory. If no model passes: stop and report again.
+- **Honest about what slips through.** About 1 in 10 wrong cited sentences will get no warning; the kinds that slip
+  (double negation, bait text in the passage, an added interpretation) are named in the record and in CONTEXT. So
+  "no warning" means "the checker found nothing", never "verified"; no UI text may say or suggest "verified".
+- New labels change only `checker_labels.jsonl`; all cases are already scored, so this is recomputed from the saved
+  scores without the GPU.
+
 ## Approaches considered
 
 | Part | Options | Chosen and why |

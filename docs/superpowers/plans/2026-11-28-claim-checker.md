@@ -260,6 +260,31 @@ def test_labels_refer_to_existing_cases_and_halves_are_balanced():   # |A| and |
 - [ ] **Step 5: Write the record**: question, setup (pins, GPU, cases and counts per kind, labels and unclear count), a table per checker × mode (catch rate A/B, false alarms, ms per claim, memory, qwen still loaded), a chart (score distributions of must-catch vs supported with the threshold line), the pick and why, what was not tested (pplx-decider-flash: my call, left out because it competes with qwen for the GPU and gives no probability through Ollama).
 - [ ] **Step 6: Update `docs/CONTEXT.md`** (checklist item + finding), then **Commit** `docs: claim checker measurement and pick` and **stop for the owner's OK** before Task 6.
 
+Result (2026-11-29, `dff128e`): NO PASS. Owner chose options 1 + 3 → Task 5b.
+
+---
+
+### Task 5b: More blind labels, then re-decide with a 90% catch floor — GATE
+
+Spec: section "Owner decision after the first measurement (2026-11-29)". No GPU: every case is already scored in
+`backend/evals/results/checker/2026-11-28_*.json`.
+
+**Files:**
+- Modify: `backend/evals/checker_labels.jsonl` (new and re-checked labels), `backend/tests/test_checker_cases.py` (counts)
+- Create: `backend/scripts/sample_label_batch.py` (or extend `sample_checker_cases.py`): writes the blind sheet
+- Modify: `backend/app/evals/checker_metrics.py` + `tests/test_checker_metrics.py` (floor rule), `backend/scripts/measure_checker.py` (a `--rescore-only` path that reads the saved scores)
+- Modify: `docs/experiments/2026-11-28-claim-checker.md` (new section "Second decision: 90% catch floor"), `docs/CONTEXT.md`
+
+**Interfaces:**
+- Produces (only if the gate passes): `CHECKER_NAME`, `THRESHOLD`, `CONTEXT_MODE`, `CHECKER_DTYPE` for Task 6.
+
+- [ ] **Step 1: Blind sheet.** Select every unlabelled real case of half A, 50 random unlabelled real cases of half B (`random.Random(20261129)`), every supported label of questions d2, p04, p05, and the same number of random other supported labels (same seed). Write a sheet with id, claim, previous sentence, passage — **no scores, no current label** — to the session scratchpad (never committed: it holds PDF text).
+- [ ] **Step 2: Label.** supported / unsupported / unclear + a short why, by the same standard as the existing labels (strict: an added interpretation or link the passage never states = unsupported). Re-checked labels that change get `"why"` starting with `"re-checked:"`. Update counts in `test_checker_cases.py`; run it.
+- [ ] **Step 3: Commit** `test(evals): more blind checker labels` and **stop: the owner spot-checks 10 new labels** (random, plus every re-checked label that changed).
+- [ ] **Step 4: Floor rule.** `pick_floor_threshold(scores_A_supported, ...) -> T` = the highest T with false alarms on A ≤ 10%, counted as the student sees them. Gate: on B, catch rate ≥ 0.90 and false alarms ≤ 10%; fits beside qwen; < 0.5 s. Pick: highest catch rate on all must-catch, then fewer false alarms, then less memory. Tests for the rule (edge: ties at T, an empty half, multi-cite).
+- [ ] **Step 5: Re-decide** from the saved scores for every checker × mode × dtype; write the new record section (counts after relabelling, table, what slips through by kind, the pick or NO PASS), update the chart if it still shows the old rule only, update CONTEXT.
+- [ ] **Step 6: Commit** `docs: claim checker pick with a 90% catch floor` (or `…, still no pass`) and **stop for the owner's OK** before Task 6.
+
 ---
 
 ### Task 6: `check_answer` service
