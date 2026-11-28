@@ -1,0 +1,51 @@
+{
+ "float32": {
+  "checker": "none",
+  "dtype": "float32",
+  "with_qwen": true,
+  "states": [
+   {
+    "when": "start (qwen loaded)",
+    "ollama": {
+     "listed": true,
+     "processor": "100% GPU",
+     "raw": "qwen3.5:9b    6488c96fa5fa    5.5 GB    100% GPU     4096       llamacpp    59 minutes from now    "
+    },
+    "gpu_used_mb": 7135
+   },
+   {
+    "when": "cases built (bge-small loaded)",
+    "ollama": {
+     "listed": true,
+     "processor": "100% GPU",
+     "raw": "qwen3.5:9b    6488c96fa5fa    5.5 GB    100% GPU     4096       llamacpp    59 minutes from now    "
+    },
+    "gpu_used_mb": 7515
+   }
+  ],
+  "qwen_first_load_s": 0.38,
+  "qwen_tok_s_start": 63.8,
+  "qwen_still_loaded": {
+   "when": "before reload",
+   "ollama": {
+    "listed": true,
+    "processor": "100% GPU",
+    "raw": "qwen3.5:9b    6488c96fa5fa    5.5 GB    100% GPU     4096       llamacpp    59 minutes from now    "
+   },
+   "gpu_used_mb": 7515
+  },
+  "qwen_tok_s_beside_checker": 61.0,
+  "qwen_reload_s": 17.97,
+  "qwen_after_reload": {
+   "when": "after reload",
+   "ollama": {
+    "listed": true,
+    "processor": "100% GPU",
+    "raw": "qwen3.5:9b    6488c96fa5fa    5.5 GB    100% GPU     4096       llamacpp    59 minutes from now    "
+   },
+   "gpu_used_mb": 7535
+  },
+  "qwen_tok_s_after_reload": 64.8,
+  "fits_beside_qwen": true
+ }
+}
