@@ -1,0 +1,17 @@
+# Direct dependencies of the backend (what app/ imports, plus what it needs to run).
+# requirements.txt pins these and everything they pull in. Edit THIS file, then re-pin.
+fastapi
+uvicorn
+httpx
+pydantic
+pydantic-settings
+pymupdf
+sentence-transformers
+transformers   # app/rag/chunk.py counts tokens with the bge tokenizer
+supabase
+psycopg[binary]
+psycopg-pool
+pyjwt[crypto]  # [crypto] = the 'cryptography' package, needed to verify Supabase's ES256 tokens
+python-multipart  # FastAPI needs it to accept the PDF upload form
+python-dotenv  # scripts and tests read backend/.env
+numpy
