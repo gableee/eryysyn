@@ -99,7 +99,23 @@ def _check(answer: str, passages: dict[int, str]) -> list[ClaimCheck]:
         joined = scores[joined_at] if joined_at is not None else None
         supported = claim_passes(by_n.values(), joined, THRESHOLD)
         checks.append(ClaimCheck(claim.k, claim.start, claim.end, claim.text, claim.cites, supported, by_n, joined))
+    _validate(checks, answer)
     return checks
+
+
+def _validate(checks: list[ClaimCheck], answer: str) -> None:
+    """Every claim must fit the saved answer and its table row. A bad one would make the database reject the
+    INSERT and roll back the WHOLE turn (the user loses the answer). Raising here, inside check_answer's try,
+    turns it into state "failed" instead: the answer is saved, unchecked. The DB constraints stay a backstop."""
+    seen: set[int] = set()
+    for c in checks:
+        if not 0 <= c.start < c.end <= len(answer):
+            raise ValueError("claim span outside the answer")
+        if c.k in seen or c.k < 0:
+            raise ValueError("claim numbers are not unique")
+        if not c.cites:
+            raise ValueError("claim cites nothing")
+        seen.add(c.k)
 
 
 def check_answer(answer: str, passages: dict[int, str]) -> AnswerCheck:

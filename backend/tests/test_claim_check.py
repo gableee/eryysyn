@@ -7,6 +7,7 @@ import os
 import pytest
 
 from app.rag.check import CHECKERS
+from app.rag.claims import Claim
 from app.services import claim_check
 from app.services.claim_check import THRESHOLD, check_answer
 
@@ -183,6 +184,22 @@ def test_a_wrong_number_of_scores_is_a_failure(use, caplog):
         result = check_answer("A [1]. B [1].", {1: "P1"})
     assert result.state == "failed" and result.claims == []
     assert "ValueError" in caplog.text
+
+
+@pytest.mark.parametrize("claims", [
+    [Claim(0, 0, 99, "Gas burns.", (1,))],                                        # ends past the answer
+    [Claim(0, 5, 5, "Gas burns.", (1,))],                                         # empty span
+    [Claim(0, -1, 9, "Gas burns.", (1,))],                                        # starts before it
+    [Claim(0, 0, 9, "Gas burns.", (1,)), Claim(0, 0, 9, "Gas burns.", (1,))],     # the same k twice
+], ids=["past-end", "empty", "negative", "duplicate-k"])
+def test_a_claim_that_does_not_fit_the_answer_gives_failed_not_an_error(use, monkeypatch, caplog, claims):
+    # Such a claim would make the database reject its row and roll back the whole turn. "failed" saves the answer.
+    use(FakeChecker({("P1", "Gas burns."): 0.99}))
+    monkeypatch.setattr(claim_check, "answer_claims", lambda answer: claims)
+    with caplog.at_level(logging.WARNING):
+        result = check_answer("Gas burns [1].", {1: "P1"})
+    assert result.state == "failed" and result.claims == []
+    assert "ValueError" in caplog.text and "Gas burns" not in caplog.text
 
 
 def test_warm_up_never_raises(monkeypatch, caplog):

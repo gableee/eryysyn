@@ -3,12 +3,14 @@
 Two parts:
   draft_answer()   = everything up to the validated answer. Saves nothing.
                      Also used by scripts/try_chat.py, so the debugging tool runs the SAME pipeline.
-  answer_question() = draft_answer() + save in one transaction.
+  answer_question() = draft_answer() + claim check + save in one transaction.
 """
 
 import logging
 import uuid
 from dataclasses import dataclass
+
+from psycopg.types.json import Jsonb
 
 from app.db.session import pool
 from app.llm import client as llm   # the MODULE, not the function: tests swap llm.generate for a fake
@@ -16,6 +18,8 @@ from app.rag.citations import ParsedAnswer, parse_answer
 from app.rag.prompt import REFUSAL, build_prompt
 from app.rag import rewrite
 from app.rag.rewrite import HISTORY_TURNS, History, build_rewrite_prompt, clean_rewrite
+from app.services import claim_check   # the MODULE: tests swap check_answer (or its model) for a fake
+from app.services.claim_check import AnswerCheck
 from app.services.retrieval import DEFAULT_K, SearchHit, search_chunks
 
 log = logging.getLogger(__name__)
@@ -42,6 +46,7 @@ class ChatResult:
     refused: bool
     citations: list[Citation]
     search_question: str            # the complete question that was searched and answered
+    check: AnswerCheck | None       # None = not checked (a refusal); else state "checked" or "failed"
 
 
 @dataclass(frozen=True)
@@ -138,6 +143,14 @@ def answer_question(
     cited_hits = [(n, draft.hits[n - 1]) for n in parsed.cited]
     citations: list[Citation] = []
 
+    # The claim check is slow too (a model), so it also runs BEFORE we borrow a connection.
+    # It reads the exact text we save (its spans are offsets into it, for the underline) and the
+    # exact excerpts we save (h.text): the verdict refers to the stored excerpt, so it stays true
+    # after the document is deleted. A refusal states nothing, so it is not checked.
+    # check_answer never raises: a broken checker gives state "failed" and the answer is still saved.
+    check = None if parsed.refused else claim_check.check_answer(
+        parsed.text, {n: h.text for n, h in cited_hits})
+
     # The slow part is over. Only now do we borrow a DB connection.
     # One transaction: question, answer and citations are saved together or not at all.
     with pool.connection() as conn:
@@ -155,10 +168,12 @@ def answer_question(
             (conversation_id, question, standalone),
         )
         message_id = conn.execute(
-            "insert into messages (conversation_id, role, content, refused) "
-            "values (%s, 'assistant', %s, %s) returning id",
-            (conversation_id, parsed.text, parsed.refused),
+            "insert into messages (conversation_id, role, content, refused, check_state) "
+            "values (%s, 'assistant', %s, %s, %s) returning id",
+            (conversation_id, parsed.text, parsed.refused, check.state if check else None),
         ).fetchone()[0]
+        if check and check.claims:
+            _insert_claim_checks(conn, message_id, check)
         for n, h in cited_hits:
             # The user may also have deleted the cited document meanwhile.
             # A plain chunk_id would then break the foreign key and lose the whole answer.
@@ -180,4 +195,23 @@ def answer_question(
             (question[:60], conversation_id),
         )
 
-    return ChatResult(message_id, parsed.text, parsed.refused, citations, standalone)
+    return ChatResult(message_id, parsed.text, parsed.refused, citations, standalone, check)
+
+
+def _insert_claim_checks(conn, message_id: uuid.UUID, check: AnswerCheck) -> None:
+    """All claim rows in ONE statement (one round trip while the chat row is locked), not one per claim.
+    Only the placeholders are built here; every value is still sent as a parameter."""
+    row = "(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+    params: list = []
+    for c in check.claims:
+        params += [
+            message_id, c.k, c.start, c.end, c.text, list(c.cites), c.supported,
+            Jsonb({str(n): s for n, s in c.scores.items()}),   # JSON keys are strings: {"1": 0.93, "3": null}
+            c.joined, check.checker, check.revision,
+        ]
+    conn.execute(
+        "insert into message_claim_checks "
+        "(message_id, k, start_at, end_at, claim_text, cites, supported, scores, joined, checker, revision) "
+        "values " + ", ".join([row] * len(check.claims)),
+        params,
+    )
