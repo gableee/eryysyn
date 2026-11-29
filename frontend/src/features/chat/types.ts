@@ -8,6 +8,23 @@ export interface Citation {
   excerpt: string              // the exact passage the model was shown
 }
 
+/**
+ * One cited sentence of an answer, checked against the passages it cites (Task 7). start/end are CODE-POINT
+ * offsets into the message's content (Python counts that way); claimSpans.ts turns them into JS indices.
+ * The span is the claim's words only: no markers, no trailing full stop.
+ */
+export interface ClaimCheck {
+  k: number
+  start: number
+  end: number
+  text: string
+  cites: number[]
+  supported: boolean
+}
+
+/** "failed" = the checker broke on this answer: it is shown, but unchecked. */
+export interface AnswerCheck { state: 'checked' | 'failed'; claims: ClaimCheck[] }
+
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
@@ -16,6 +33,7 @@ export interface ChatMessage {
   created_at: string
   search_question: string | null   // user messages: what was searched (null on answers and old messages)
   citations: Citation[]
+  check: AnswerCheck | null        // null = not checked: questions, refusals, answers saved before the checker
 }
 
 export interface ConversationSummary { id: string; title: string | null; created_at: string }
@@ -27,4 +45,5 @@ export interface SendResult {
   refused: boolean
   search_question: string
   citations: Citation[]
+  check: AnswerCheck | null
 }

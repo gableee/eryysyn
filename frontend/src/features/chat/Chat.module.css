@@ -5,7 +5,7 @@
   background: var(--soft); white-space: pre-wrap;
 }
 .searched { max-width: min(65ch, 85%); font-size: var(--t-14); color: var(--muted); text-align: right; }
-.answer { display: grid; gap: 10px; max-width: 60ch; font-size: var(--t-16); line-height: 1.65; white-space: pre-wrap; }
+.answer { position: relative; display: grid; gap: 10px; max-width: 60ch; font-size: var(--t-16); line-height: 1.65; white-space: pre-wrap; }
 .refusal { font-weight: 600; }
 .hint { color: var(--muted); font-size: var(--t-14); }
 .glue { white-space: nowrap; }   /* the last word + its citation marker never split */
@@ -23,6 +23,49 @@
 .marker:active { transform: scale(0.92); }
 .markerActive { background: var(--accent); color: var(--on-accent); }
 @media (max-width: 599px) { .marker { min-width: 28px; height: 28px; border-radius: 14px; } }
+
+/* ---- the claim checker (Task 8): amber means "check this", not an error ---- */
+/* a sentence its cited passage couldn't confirm; pre-wrap again because it can sit inside a no-wrap .glue */
+.unconfirmed {
+  white-space: pre-wrap;
+  text-decoration: underline wavy var(--warn) 1.5px; text-underline-offset: 3px; text-decoration-skip-ink: none;
+}
+.markerWarn { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
+.markerWarn:hover { background: var(--warn-soft); box-shadow: inset 0 0 0 1px var(--warn); }
+.markerWarn.markerActive { background: var(--warn); color: var(--warn-soft); }
+.flagWrap { display: inline; }   /* not positioned: the tip is placed against .answer, under the "!" line */
+.flag {
+  display: inline-grid; place-items: center; width: 20px; height: 20px; margin-left: 3px; padding: 0;
+  border-radius: 50%; border: 1px solid var(--warn); background: var(--warn-soft); color: var(--warn);
+  font-size: var(--t-12); font-weight: 700; line-height: 1; vertical-align: 2px; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+.flag:active { transform: scale(0.92); }
+.flag[aria-expanded="true"] { background: var(--warn); color: var(--warn-soft); }
+@media (max-width: 599px) { .flag { width: 28px; height: 28px; } }
+/* display: block + no top/left: the browser puts it on the line under the "!", at the paragraph's left edge,
+   so a "!" near the right edge never pushes the tip off the screen */
+.tip {
+  position: absolute; display: block; z-index: 2; width: max-content; max-width: min(100%, 44ch);
+  margin-top: 6px; padding: 8px 12px; border: 1px solid var(--warn); border-radius: var(--r-s);
+  background: var(--surface); color: var(--ink); font-size: var(--t-14); line-height: 1.5;
+  white-space: normal; text-wrap: pretty;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--ink) 14%, transparent);
+  animation: tipIn var(--dur-fast) var(--ease);   /* base.css turns it off for reduced motion */
+}
+/* the tip node stays in the DOM (it is the button's description): the class's display must not beat [hidden] */
+.tip[hidden] { display: none; }
+@keyframes tipIn { from { opacity: 0; transform: translateY(-3px); } }
+/* the one line under the answer: full 1px border + tint (no side stripe), --warn on --warn-soft (contrast tested) */
+.checkNote {
+  display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); border-radius: var(--r-s);
+  background: var(--warn-soft); color: var(--warn); font-size: var(--t-14); line-height: 1.5; white-space: normal;
+}
+.flagIcon {
+  flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-top: 1px;
+  border-radius: 50%; border: 1px solid var(--warn); font-size: var(--t-12); font-weight: 700; line-height: 1;
+}
 
 /* ---- sources ---- */
 .panel { display: grid; align-content: start; gap: 12px; }
@@ -139,6 +182,10 @@
 .readerSource { display: grid; gap: 12px; align-content: start; }
 .readerSource .excerpt { max-height: none; overflow: visible; }   /* the panel scrolls; no box-in-a-box scrolling */
 .claims { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: var(--t-14); }
+.notInPassage {   /* small amber label after the sentence: --warn on --warn-soft (contrast tested), full border, no side stripe */
+  display: inline-block; margin-left: 4px; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: 999px; background: var(--warn-soft); color: var(--warn); font-size: var(--t-14); font-weight: 600; line-height: 1.5; white-space: nowrap;
+}
 .readerChat { display: flex; flex-direction: column; gap: 16px; min-height: 100%; }
 .readerChat .bubble { max-width: 100%; }
 .readerComposer { position: sticky; bottom: 0; margin-top: auto; padding-top: 8px; background: var(--bg); }

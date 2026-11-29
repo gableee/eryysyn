@@ -1,13 +1,14 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AnswerMessage } from './AnswerMessage'
+import { NOT_CHECKED, summaryText, tipText, UNCONFIRMED_NOTE } from './checkCopy'
 import { Composer } from './Composer'
 import { PendingAnswer } from './PendingAnswer'
 import { SourceCard } from './SourceCard'
 import { SourcesPanel } from './SourcesPanel'
-import type { ChatMessage, Citation } from './types'
+import type { AnswerCheck, ChatMessage, Citation, ClaimCheck } from './types'
 import { UserMessage } from './UserMessage'
 
 const cite = (n: number, extra: Partial<Citation> = {}): Citation => ({
@@ -15,7 +16,7 @@ const cite = (n: number, extra: Partial<Citation> = {}): Citation => ({
   excerpt: 'A manufacturer can be found liable even if the product met all safety standards.', ...extra,
 })
 const answer = (content: string, citations: Citation[] = [cite(1)], extra: Partial<ChatMessage> = {}): ChatMessage => ({
-  id: 'm2', role: 'assistant', content, refused: false, created_at: '', search_question: null, citations, ...extra,
+  id: 'm2', role: 'assistant', content, refused: false, created_at: '', search_question: null, citations, check: null, ...extra,
 })
 
 afterEach(() => vi.useRealTimers())
@@ -53,6 +54,228 @@ describe('AnswerMessage', () => {
     render(<AnswerMessage message={answer('Not found in your documents.', [], { refused: true })} onSelectCitation={vi.fn()} />)
     expect(screen.getByText('Not found in your documents.')).toBeInTheDocument()
     expect(screen.getByText('Try other words, or check the document is in your Library.')).toBeInTheDocument()
+  })
+})
+
+describe('AnswerMessage: sentences the cited passage could not confirm (Task 8)', () => {
+  /** Claims the way the backend sends them: code-point offsets of the words, no markers, no full stop. */
+  const cp = (text: string, at: number) => [...text.slice(0, at)].length
+  const claims = (text: string, specs: [words: string, cites: number[], supported: boolean][]): AnswerCheck => {
+    let from = 0
+    return {
+      state: 'checked',
+      claims: specs.map(([words, cites, supported], k): ClaimCheck => {
+        const at = text.indexOf(words, from)
+        from = at + words.length
+        return { k, start: cp(text, at), end: cp(text, at + words.length), text: `${words}.`, cites, supported }
+      }),
+    }
+  }
+  const ABC = 'A is true [1]. B is said [1][3]. C [2].'
+  const abcCites = [cite(1), cite(2), cite(3)]
+  const abc = (unsupported: number[]) => answer(ABC, abcCites, {
+    check: claims(ABC, [['A is true', [1], !unsupported.includes(0)], ['B is said', [1, 3], !unsupported.includes(1)], ['C', [2], !unsupported.includes(2)]]),
+  })
+  const underlined = (c: HTMLElement) => [...c.querySelectorAll('[class*="unconfirmed"]')].map((e) => e.textContent)
+  const isWarn = (e: HTMLElement) => /markerWarn/.test(e.className)
+  const flag = () => screen.getByRole('button', { name: 'Why this is underlined' })
+  /** What a sighted reader sees: no screen-reader-only text, no closed tip. */
+  const seen = (e: Element) => {
+    const copy = e.cloneNode(true) as Element
+    copy.querySelectorAll('[class*="srOnly"], [hidden]').forEach((n) => n.remove())
+    return copy.textContent
+  }
+  /** The tip is always in the DOM (it is the button's description); open = visible. */
+  const tip = (cites: number[]) => screen.getByText(tipText(cites))
+
+  it('an unconfirmed claim is underlined exactly over its words, its chips turn amber, and a "!" follows', () => {
+    const { container } = render(<AnswerMessage message={abc([1])} onSelectCitation={vi.fn()} />)
+    expect(underlined(container)).toEqual(['B is said'])
+    const [first1, second1] = screen.getAllByRole('button', { name: /^Source 1,/ })
+    expect(isWarn(first1)).toBe(false)                       // claim 0: unchanged
+    expect(isWarn(second1)).toBe(true)                       // claim 1's markers 1 and 3
+    expect(isWarn(screen.getByRole('button', { name: /^Source 3,/ }))).toBe(true)
+    expect(isWarn(screen.getByRole('button', { name: /^Source 2,/ }))).toBe(false)   // claim 2: unchanged
+    expect(screen.getAllByRole('button', { name: 'Why this is underlined' })).toHaveLength(1)
+    // the "!" comes right after the claim's last marker, in the same no-wrap group
+    const marker3 = screen.getByRole('button', { name: /^Source 3,/ })
+    expect(marker3.compareDocumentPosition(flag()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(marker3.closest('[class*="glue"]')).toContainElement(flag())
+    expect(seen(container.querySelector('p')!)).toBe('A is true\u00A01. B is said\u00A013!. C\u00A02.')
+  })
+
+  it('the "!" is a button that opens and closes the tip with click, Enter and Esc, and names itself', async () => {
+    const user = userEvent.setup()
+    render(<AnswerMessage message={abc([1])} onSelectCitation={vi.fn()} />)
+    const button = flag()
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(tip([1, 3])).not.toBeVisible()
+
+    await user.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(tip([1, 3])).toBeVisible()
+    await user.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(tip([1, 3])).not.toBeVisible()
+
+    await user.keyboard('{Enter}')
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard('{Enter}')
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    await user.keyboard(' ')
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard('{Escape}')
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(tip([1, 3])).not.toBeVisible()
+    expect(button).toHaveFocus()
+  })
+
+  it('Enter on a tip that keyboard focus opened closes it, and the next Enter opens it again', async () => {
+    const user = userEvent.setup()
+    render(<AnswerMessage message={abc([1])} onSelectCitation={vi.fn()} />)
+    act(() => flag().focus())
+    expect(flag()).toHaveAttribute('aria-expanded', 'true')     // focus peeks
+    expect(tip([1, 3])).toBeVisible()
+    await user.keyboard('{Enter}')
+    expect(flag()).toHaveAttribute('aria-expanded', 'false')    // the first key press does something visible
+    expect(tip([1, 3])).not.toBeVisible()
+    await user.keyboard('{Enter}')
+    expect(flag()).toHaveAttribute('aria-expanded', 'true')
+    expect(tip([1, 3])).toBeVisible()
+    await user.keyboard(' ')
+    expect(flag()).toHaveAttribute('aria-expanded', 'false')
+    act(() => flag().blur())
+    act(() => flag().focus())                                   // focus comes back: it peeks again
+    expect(flag()).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('Esc closes a tip that hover opened, keeps focus where it was, and it stays closed until the pointer comes back', async () => {
+    const user = userEvent.setup()
+    render(<><button type="button">elsewhere</button><AnswerMessage message={abc([1])} onSelectCitation={vi.fn()} /></>)
+    const elsewhere = screen.getByRole('button', { name: 'elsewhere' })
+    act(() => elsewhere.focus())
+    await user.hover(flag())
+    expect(flag()).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard('{Escape}')
+    expect(flag()).toHaveAttribute('aria-expanded', 'false')
+    expect(tip([1, 3])).not.toBeVisible()
+    expect(elsewhere).toHaveFocus()
+    await user.hover(flag())                                     // still over it: stays closed
+    expect(flag()).toHaveAttribute('aria-expanded', 'false')
+    await user.unhover(flag())
+    await waitFor(() => expect(flag()).toHaveAttribute('aria-expanded', 'false'))
+    await new Promise((r) => setTimeout(r, 200))                 // the hide delay passes: the pointer really left
+    await user.hover(flag())
+    expect(flag()).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('screen readers get the warning without opening anything', () => {
+    const { container } = render(<AnswerMessage message={abc([1])} onSelectCitation={vi.fn()} />)
+    expect(flag()).toHaveAccessibleName('Why this is underlined')
+    expect(flag()).toHaveAttribute('aria-expanded', 'false')
+    expect(flag()).toHaveAccessibleDescription(tipText([1, 3]))              // closed, and still described
+    expect(tip([1, 3])).toHaveAttribute('aria-hidden', 'true')                // never read a second time as content
+    // right after the underlined words, hidden on screen, read by screen readers
+    const words = container.querySelector('[class*="unconfirmed"]')!
+    const note = words.nextElementSibling!
+    expect(note.className).toMatch(/srOnly/)
+    expect(note.textContent!.trim()).toBe(UNCONFIRMED_NOTE)
+    expect(note).not.toHaveAttribute('aria-hidden')
+    expect(container.querySelectorAll('[class*="srOnly"]')).toHaveLength(1)   // once per claim
+  })
+
+  it('the tip also shows on hover and on keyboard focus', async () => {
+    const user = userEvent.setup()
+    render(<AnswerMessage message={abc([1])} onSelectCitation={vi.fn()} />)
+    await user.hover(flag())
+    expect(tip([1, 3])).toBeVisible()
+    await user.unhover(flag())
+    await waitFor(() => expect(tip([1, 3])).not.toBeVisible())
+    act(() => flag().focus())
+    expect(flag()).toHaveAttribute('aria-expanded', 'true')
+    expect(tip([1, 3])).toBeVisible()
+    act(() => flag().blur())
+    expect(flag()).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('one amber line under the answer says how many and is plain text', () => {
+    const { container, rerender } = render(<AnswerMessage message={abc([1])} onSelectCitation={vi.fn()} />)
+    const line = screen.getByText(summaryText(1))
+    expect(line.tagName).toBe('P')
+    expect(line.className).toMatch(/checkNote/)
+    expect(within(line).queryAllByRole('button')).toHaveLength(0)
+    expect(line.querySelector('a, button')).toBeNull()
+    expect(line.querySelector('[aria-hidden="true"]')).not.toBeNull()   // the icon is hidden from screen readers
+    expect(container.lastElementChild!.lastElementChild).toBe(line)    // under the answer's text
+    rerender(<AnswerMessage message={abc([0, 1])} onSelectCitation={vi.fn()} />)
+    expect(screen.getByText(summaryText(2))).toBeInTheDocument()
+    expect(screen.queryByText(summaryText(1))).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Why this is underlined' })).toHaveLength(2)
+  })
+
+  it('a failed check shows only "This answer wasn\'t checked."', () => {
+    const { container } = render(<AnswerMessage message={answer(ABC, abcCites, { check: { state: 'failed', claims: [] } })} onSelectCitation={vi.fn()} />)
+    expect(screen.getByText(NOT_CHECKED)).toBeInTheDocument()
+    expect(underlined(container)).toEqual([])
+    expect(screen.queryByRole('button', { name: 'Why this is underlined' })).toBeNull()
+    expect(screen.queryByText(/couldn't be confirmed/)).toBeNull()
+    expect(screen.getAllByRole('button', { name: /^Source/ }).some(isWarn)).toBe(false)
+  })
+
+  it('an old answer (check null) and a refusal show no warning and no line', () => {
+    const { container, rerender } = render(<AnswerMessage message={answer(ABC, abcCites)} onSelectCitation={vi.fn()} />)
+    const nothingExtra = () => {
+      expect(underlined(container)).toEqual([])
+      expect(screen.queryByRole('button', { name: 'Why this is underlined' })).toBeNull()
+      expect(screen.queryByText(/couldn't be confirmed|wasn't checked/)).toBeNull()
+    }
+    nothingExtra()
+    rerender(<AnswerMessage message={answer('Not found in your documents.', [], { refused: true, check: { state: 'failed', claims: [] } })} onSelectCitation={vi.fn()} />)
+    nothingExtra()
+    rerender(<AnswerMessage message={{ ...abc([1]), refused: true }} onSelectCitation={vi.fn()} />)
+    nothingExtra()
+  })
+
+  it('all supported: nothing extra is shown', () => {
+    const { container } = render(<AnswerMessage message={abc([])} onSelectCitation={vi.fn()} />)
+    expect(underlined(container)).toEqual([])
+    expect(screen.queryByRole('button', { name: 'Why this is underlined' })).toBeNull()
+    expect(screen.queryByText(/couldn't be confirmed|wasn't checked/)).toBeNull()
+    expect(screen.getAllByRole('button', { name: /^Source/ }).some(isWarn)).toBe(false)
+    expect(container.querySelector('p')!.textContent).toBe('A is true\u00A01. B is said\u00A013. C\u00A02.')
+  })
+
+  it('a non-BMP character before the claim: the underline still covers exactly its words', () => {
+    const text = 'Let 𝑥 be 2 😀 [1]. Then 𝑥² is 4 [2].'
+    const { container } = render(<AnswerMessage onSelectCitation={vi.fn()} message={answer(text, [cite(1), cite(2)], {
+      check: claims(text, [['Let 𝑥 be 2 😀', [1], true], ['Then 𝑥² is 4', [2], false]]),
+    })} />)
+    expect(underlined(container)).toEqual(['Then 𝑥² is 4'])
+  })
+
+  it('a span that does not fit is not underlined, still counted, and nothing is logged', () => {
+    const spies = (['log', 'warn', 'error'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}))
+    try {
+      const check = claims(ABC, [['A is true', [1], true], ['B is said', [1, 3], false], ['C', [2], false]])
+      check.claims[1] = { ...check.claims[1], end: 500 }                          // past the end
+      check.claims[2] = { ...check.claims[2], start: check.claims[2].start - 2 }   // would underline ". C"
+      const { container } = render(<AnswerMessage message={answer(ABC, abcCites, { check })} onSelectCitation={vi.fn()} />)
+      expect(underlined(container)).toEqual([])
+      expect(screen.queryByRole('button', { name: 'Why this is underlined' })).toBeNull()
+      expect(screen.getByText(summaryText(2))).toBeInTheDocument()
+      for (const spy of spies) expect(spy).not.toHaveBeenCalled()
+    } finally {
+      spies.forEach((s) => s.mockRestore())
+    }
+  })
+
+  it('a claim that runs over a blank line is underlined in each paragraph, the "!" after its marker', () => {
+    const text = 'Key terms\n\nliability means fault [1].'
+    const { container } = render(<AnswerMessage onSelectCitation={vi.fn()} message={answer(text, [cite(1)], {
+      check: claims(text, [['Key terms\n\nliability means fault', [1], false]]),
+    })} />)
+    expect(underlined(container)).toEqual(['Key terms', 'liability means fault'])
+    expect(screen.getByRole('button', { name: /^Source 1,/ }).closest('[class*="glue"]')).toContainElement(flag())
   })
 })
 

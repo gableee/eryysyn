@@ -10,7 +10,7 @@ const SOURCE: Citation = {
   excerpt: 'Normal adult blood pressure is a systolic reading below 120 mmHg and a diastolic reading below 80 mmHg.',
 }
 const ANSWER: ChatMessage = {
-  id: 'example', role: 'assistant', refused: false, created_at: '', search_question: null, citations: [SOURCE],
+  id: 'example', role: 'assistant', refused: false, created_at: '', search_question: null, citations: [SOURCE], check: null,
   content: 'Normal adult blood pressure is a systolic reading below 120 mmHg and a diastolic reading below 80 mmHg [1].',
 }
 

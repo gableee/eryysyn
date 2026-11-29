@@ -34,6 +34,7 @@ html[data-mode="light"] {
   --soft: #DCE9E0;
   --ok: #2F6F4F;
   --warn: #85601A;
+  --warn-soft: #FAF0D7;     /* amber tint behind --warn text: the claim checker's chips and line (Task 8) */
   --err: #A33B3B;
   --hl: #F3E6A8;
   --focus: #2B5C47;         /* 2px focus ring (new) */
@@ -53,6 +54,7 @@ html[data-mode="dark"] {
   --soft: #223129;
   --ok: #8FC3A8;
   --warn: #DDB872;
+  --warn-soft: #2E2716;
   --err: #E69A9A;
   --hl: #544A1B;
   --focus: #A9DCC1;

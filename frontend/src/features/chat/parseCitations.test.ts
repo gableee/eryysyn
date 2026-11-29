@@ -1,8 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import { parseCitations } from './parseCitations'
+import { parseCitations as parseWithOffsets, type Segment } from './parseCitations'
 import { showSearchedFor } from './searchedFor'
 
+/** The shape tests below check kinds and text; the offsets have their own test. */
+const parseCitations = (text: string, known: number[]) =>
+  parseWithOffsets(text, known).map((p) => p.map((s) => (s.kind === 'text' ? { kind: s.kind, text: s.text } : { kind: s.kind, n: s.n })))
+
 describe('parseCitations', () => {
+  it('parseCitations offsets point into the full answer text', () => {
+    const text = 'A is true [1]. B [2][3]\n\n  Next items[1] para [9] [1].\n\n\nLast.'
+    const paragraphs = parseWithOffsets(text, [1, 2, 3])
+    expect(paragraphs).toHaveLength(3)
+    const all: Segment[] = paragraphs.flat()
+    for (const seg of all) {
+      expect(text.slice(seg.start, seg.end)).toBe(seg.kind === 'text' ? seg.text : `[${seg.n}]`)
+    }
+    // pieces follow each other without gaps inside a paragraph
+    for (const p of paragraphs) p.slice(1).forEach((seg, i) => expect(seg.start).toBe(p[i].end))
+    expect(paragraphs[1][0]).toMatchObject({ kind: 'text', text: '  Next items[1] para [9] ', start: text.indexOf('  Next') })
+    expect(paragraphs[2]).toEqual([{ kind: 'text', text: 'Last.', start: text.length - 5, end: text.length }])
+  })
+
   it('splits text and known markers', () => {
     expect(parseCitations('A is true [1]. B is true [2].', [1, 2])).toEqual([[
       { kind: 'text', text: 'A is true ' }, { kind: 'cite', n: 1 },

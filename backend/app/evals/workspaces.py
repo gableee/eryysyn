@@ -9,10 +9,8 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-import pymupdf
-
 from app.db.session import pool
-from app.evals.sets import SETS, DocSpec
+from app.evals.sets import SETS, pdf_bytes
 from app.services.indexing import index_document
 
 PREFIX = "eval:"
@@ -28,18 +26,6 @@ def eval_owner_id() -> uuid.UUID:
     if not row:
         raise RuntimeError(f"no Supabase user with email {email}")
     return row[0]
-
-
-def pdf_bytes(doc: DocSpec) -> bytes:
-    if doc.path is not None:
-        if not doc.path.exists():
-            raise FileNotFoundError(
-                f"{doc.path} is missing. It is gitignored: copy it from scratch/ (see sets.py)")
-        return doc.path.read_bytes()
-    pdf = pymupdf.open()                               # same as tests/test_indexing.make_pdf
-    for text in doc.pages:
-        pdf.new_page().insert_textbox(pymupdf.Rect(72, 72, 520, 700), text, fontsize=11)
-    return pdf.tobytes()
 
 
 def _delete_eval_workspaces(owner_id: uuid.UUID) -> None:

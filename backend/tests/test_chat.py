@@ -9,6 +9,9 @@ import pytest
 from app.db.session import pool
 from app.llm import client as llm_client
 from app.services import chat as chat_service
+from app.services import claim_check
+from app.services.claim_check import AnswerCheck, ClaimCheck
+from app.rag.claims import Claim
 from app.llm.client import LLMError, LLMUnavailable
 from app.rag import rewrite as rewrite_module
 from app.rag.prompt import REFUSAL
@@ -21,6 +24,22 @@ PAGES = (
     "Volcanoes erupt when magma rises through cracks in the Earth's crust.",
 )
 QUESTION = "What happened to the stock market in 1929?"
+
+
+class _NoModel:
+    """Stands in for the fact-check model in every chat test: never loads weights, scores every pair 1.0."""
+    def fits(self, passage, claim):
+        return True
+
+    def score(self, pairs):
+        return [1.0] * len(pairs)
+
+
+@pytest.fixture(autouse=True)
+def no_real_checker(monkeypatch):
+    """Every grounded answer now runs check_answer. Without this, the first one would download and load
+    the real model (RoBERTa-large). Tests that need a specific verdict replace check_answer itself."""
+    monkeypatch.setattr(claim_check, "load_checker", lambda name: _NoModel())
 
 
 def _a():
@@ -116,7 +135,7 @@ def test_refusal_or_no_valid_citation_gives_a_clean_refusal(chat, monkeypatch, r
     monkeypatch.setattr(llm_client, "generate", fake(reply))
     body = ask(token, conv).json()
     assert body == {"message_id": body["message_id"], "answer": REFUSAL, "refused": True,
-                    "search_question": QUESTION, "citations": []}
+                    "search_question": QUESTION, "citations": [], "check": None}
 
 
 def test_empty_workspace_refuses_without_calling_the_model(monkeypatch):
@@ -483,3 +502,217 @@ def test_unreachable_model_during_rewrite_fails_fast_without_a_second_call(chat,
     assert [kind for kind, _ in calls] == ["rewrite"]           # no second, equally doomed call
     saved = _rows(conv, "select count(*) from messages where conversation_id = %s")
     assert saved[0][0] == 2                                      # only turn 1; nothing saved for turn 2
+
+
+# --- Claim checks saved with the answer (Task 7) ---------------------------------------------------
+
+ANSWER = "It crashed in 1929 [1]. Banks failed [1]."
+#         0                 18     24          36
+
+
+def fake_check(seen=None, reverse=False):
+    """check_answer's stand-in: claim 0 supported, claim 1 not. Spans are found in the text it is given,
+    so they only match if chat.py passes the exact saved text. reverse=True lists the claims out of order."""
+    def check_answer(answer, passages):
+        if seen is not None:
+            seen.update(answer=answer, passages=passages)
+        a, b = answer.index("It crashed in 1929"), answer.index("Banks failed")
+        claims = [ClaimCheck(0, a, a + 18, "It crashed in 1929.", (1,), True, {1: 0.97}, None),
+                  ClaimCheck(1, b, b + 12, "Banks failed.", (1,), False, {1: 0.12}, 0.5)]
+        return AnswerCheck("checked", "fake-checker", "rev-1", claims[::-1] if reverse else claims)
+    return check_answer
+
+
+EXPECTED_CHECK = {"state": "checked", "claims": [
+    {"k": 0, "start": 0, "end": 18, "text": "It crashed in 1929.", "cites": [1], "supported": True},
+    {"k": 1, "start": 24, "end": 36, "text": "Banks failed.", "cites": [1], "supported": False},
+]}
+
+
+def must_not_check(answer, passages):
+    raise AssertionError("the claim checker was called")
+
+
+def _saved_check(message_id):
+    """(messages.check_state, the claim rows) straight from the database."""
+    with pool.connection() as conn:
+        state = conn.execute("select check_state from messages where id = %s", (message_id,)).fetchone()[0]
+        rows = conn.execute(
+            "select k, start_at, end_at, claim_text, cites, supported, scores, joined, checker, revision "
+            "from message_claim_checks where message_id = %s order by k", (message_id,)).fetchall()
+    return state, rows
+
+
+def _assistant_checks(token, conv):
+    return [m["check"] for m in client.get(f"/conversations/{conv}", headers=auth(token)).json()["messages"]]
+
+
+def test_answer_is_saved_with_its_checks_in_the_same_transaction(chat, monkeypatch):
+    token, _, conv = chat
+    seen = {}
+    monkeypatch.setattr(llm_client, "generate", fake(ANSWER))
+    monkeypatch.setattr(claim_check, "check_answer", fake_check(seen))
+    r = ask(token, conv)
+    assert r.status_code == 201
+    body = r.json()
+    assert body["check"] == EXPECTED_CHECK                 # scores, checker, revision are not sent
+    # The checker read the text that was saved (so the spans fit it) and the excerpts that were saved.
+    assert seen["answer"] == body["answer"]
+    assert seen["passages"] == {1: body["citations"][0]["excerpt"]}
+    assert _saved_check(body["message_id"]) == ("checked", [
+        (0, 0, 18, "It crashed in 1929.", [1], True, {"1": 0.97}, None, "fake-checker", "rev-1"),
+        (1, 24, 36, "Banks failed.", [1], False, {"1": 0.12}, 0.5, "fake-checker", "rev-1"),
+    ])
+
+    # Same transaction: a check row the database rejects (end not after start) takes the whole turn down.
+    def bad_check(answer, passages):
+        return AnswerCheck("checked", "fake-checker", "rev-1",
+                           [ClaimCheck(0, 5, 5, "x", (1,), True, {1: 0.9}, None)])
+
+    monkeypatch.setattr(claim_check, "check_answer", bad_check)
+    with pytest.raises(psycopg.errors.CheckViolation):
+        ask(token, conv, "Second question?")
+    count = _rows(conv, "select count(*) from messages where conversation_id = %s")[0][0]
+    assert count == 2                                      # only the first turn; no half-saved second turn
+
+
+def test_check_runs_before_the_db_connection_is_borrowed(chat, monkeypatch):
+    """The check is slow (a model). It must run while answer_question holds NO pool connection."""
+    token, _, conv = chat
+    events = []
+
+    @contextmanager
+    def tracked_connection():
+        with pool.connection() as conn:
+            events.append("borrow")
+            try:
+                yield conn
+            finally:
+                events.append("return")
+
+    def check(answer, passages):
+        events.append("check")
+        assert events.count("borrow") == events.count("return"), "checked while holding a DB connection"
+        # And on the REAL pool (one shared object, tests run one at a time): no connection is out anywhere,
+        # not in chat.py, the endpoint or retrieval.
+        stats = pool.get_stats()
+        assert stats["pool_size"] == stats["pool_available"], "a pool connection is checked out during the check"
+        return fake_check()(answer, passages)
+
+    # Replace only chat.py's name `pool`, as in the lock test above.
+    monkeypatch.setattr(chat_service, "pool", SimpleNamespace(connection=tracked_connection))
+    monkeypatch.setattr(llm_client, "generate", fake(ANSWER))
+    monkeypatch.setattr(claim_check, "check_answer", check)
+    r = ask(token, conv)
+    assert r.status_code == 201
+    assert events == ["borrow", "return", "check", "borrow", "return"]   # history, check, then the save
+
+
+def test_checker_failure_still_saves_and_returns_the_answer_as_failed(chat, monkeypatch):
+    """Review Focus 3: the model fails to load (or runs out of GPU memory). The REAL check_answer runs."""
+    token, _, conv = chat
+
+    def broken_model(name):
+        raise RuntimeError("CUDA out of memory")
+
+    monkeypatch.setattr(claim_check, "load_checker", broken_model)
+    monkeypatch.setattr(llm_client, "generate", fake(ANSWER))
+    r = ask(token, conv)
+    assert r.status_code == 201
+    body = r.json()
+    assert body["refused"] is False and "[1]" in body["answer"] and len(body["citations"]) == 1
+    assert body["check"] == {"state": "failed", "claims": []}
+    assert _saved_check(body["message_id"]) == ("failed", [])
+    assert _assistant_checks(token, conv) == [None, {"state": "failed", "claims": []}]
+
+
+def test_refusal_has_no_check_and_the_checker_is_not_called(chat, monkeypatch):
+    """Review Focus 4: a refusal has nothing to check: no warning, no "not checked" line."""
+    token, _, conv = chat
+    monkeypatch.setattr(claim_check, "check_answer", must_not_check)
+    monkeypatch.setattr(llm_client, "generate", fake(REFUSAL))
+    body = ask(token, conv).json()
+    assert body["refused"] is True and body["check"] is None
+    assert _saved_check(body["message_id"]) == (None, [])
+    assert _assistant_checks(token, conv) == [None, None]
+
+
+def test_get_returns_the_same_checks_and_null_for_old_answers(chat, monkeypatch):
+    token, _, conv = chat
+    monkeypatch.setattr(llm_client, "generate", fake(ANSWER))
+    monkeypatch.setattr(claim_check, "check_answer", fake_check(reverse=True))
+    posted = ask(token, conv).json()
+    assert posted["check"] == EXPECTED_CHECK               # ordered by k, even if the checker lists them otherwise
+    with pool.connection() as conn:
+        _insert_turn(conn, conv, "old?", "Old?")           # like an answer saved before migration 005
+    messages = client.get(f"/conversations/{conv}", headers=auth(token)).json()["messages"]
+    assert messages[1]["id"] == posted["message_id"]
+    assert [m["check"] for m in messages] == [None, EXPECTED_CHECK, None, None]
+
+
+def test_checks_stay_the_same_after_the_document_is_deleted(monkeypatch):
+    """Review Focus 2: the verdict was made on the stored excerpt, so deleting the document changes nothing."""
+    token = _b()     # B's workspace is otherwise empty, so the cited chunk is certainly from this upload
+    ws = client.get("/workspaces", headers=auth(token)).json()[0]["id"]
+    doc = _upload(token, ws)
+    conv = client.post(f"/workspaces/{ws}/conversations", headers=auth(token), json={}).json()["id"]
+    try:
+        monkeypatch.setattr(llm_client, "generate", fake(ANSWER))
+        monkeypatch.setattr(claim_check, "check_answer", fake_check())
+        posted = ask(token, conv).json()["check"]
+        before = _assistant_checks(token, conv)[1]
+        assert client.delete(f"/documents/{doc}", headers=auth(token)).status_code == 204
+        monkeypatch.setattr(claim_check, "check_answer", must_not_check)   # reopening never re-checks
+        after = _assistant_checks(token, conv)[1]
+        assert posted == before == after == EXPECTED_CHECK
+    finally:
+        client.delete(f"/conversations/{conv}", headers=auth(token))
+        client.delete(f"/documents/{doc}", headers=auth(token))
+
+
+def test_user_b_cannot_read_user_a_checks(chat, monkeypatch):
+    token_a, _, conv = chat
+    monkeypatch.setattr(llm_client, "generate", fake(ANSWER))
+    monkeypatch.setattr(claim_check, "check_answer", fake_check())
+    ask(token_a, conv)
+    r = client.get(f"/conversations/{conv}", headers=auth(_b()))
+    assert r.status_code == 404
+    assert "Banks failed" not in r.text and "claims" not in r.text
+    assert _assistant_checks(token_a, conv)[1] == EXPECTED_CHECK          # A still sees them
+
+
+class _PickyModel(_NoModel):
+    """A fake MODEL (not a fake check_answer): supports every claim except the one about banks."""
+    def score(self, pairs):
+        return [0.0 if "Banks" in claim else 1.0 for _, claim in pairs]
+
+
+def test_the_real_check_runs_through_the_api_with_a_fake_model(chat, monkeypatch):
+    """Review M5: the real check_answer -> ClaimCheck -> row -> JSON mapping, end to end. Only the model is fake."""
+    token, _, conv = chat
+    monkeypatch.setattr(claim_check, "load_checker", lambda name: _PickyModel())
+    monkeypatch.setattr(llm_client, "generate", fake(ANSWER))
+    body = ask(token, conv).json()
+    assert body["check"] == EXPECTED_CHECK           # same spans/texts as the fake: the real splitter agrees
+    for claim, words in zip(body["check"]["claims"], ["It crashed in 1929", "Banks failed"]):
+        assert body["answer"][claim["start"]:claim["end"]] == words      # the underline covers the words
+    assert _assistant_checks(token, conv)[1] == body["check"]           # GET returns the same
+    state, rows = _saved_check(body["message_id"])
+    assert state == "checked"
+    assert [(r[6], r[7], r[8], r[9]) for r in rows] == [
+        ({"1": 1.0}, None, claim_check.CHECKER_NAME, claim_check.CHECKER_REVISION),
+        ({"1": 0.0}, None, claim_check.CHECKER_NAME, claim_check.CHECKER_REVISION),
+    ]
+
+
+def test_a_claim_that_does_not_fit_the_answer_saves_the_answer_as_failed(chat, monkeypatch):
+    """Review I2: a bad span from the claim splitter must not roll back the turn (the DB would reject the row)."""
+    token, _, conv = chat
+    monkeypatch.setattr(claim_check, "answer_claims",
+                        lambda answer: [Claim(0, 0, len(answer) + 5, "It crashed in 1929.", (1,))])
+    monkeypatch.setattr(llm_client, "generate", fake(ANSWER))
+    r = ask(token, conv)
+    assert r.status_code == 201
+    body = r.json()
+    assert body["refused"] is False and body["check"] == {"state": "failed", "claims": []}
+    assert _saved_check(body["message_id"]) == ("failed", [])

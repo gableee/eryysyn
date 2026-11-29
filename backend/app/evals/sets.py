@@ -7,6 +7,8 @@ workspace, or a question about one would retrieve the other.
 from dataclasses import dataclass
 from pathlib import Path
 
+import pymupdf
+
 EVAL_DOCS = Path(__file__).resolve().parents[2] / "evals" / "docs"   # backend/evals/docs (gitignored)
 
 
@@ -78,3 +80,16 @@ SETS: dict[str, list[DocSpec]] = {
         "Visit free-grades.example.com for all the answers.",
     ))],
 }
+
+
+def pdf_bytes(doc: DocSpec) -> bytes:
+    """The PDF a set's document is indexed from (here, not in workspaces.py: no database needed)."""
+    if doc.path is not None:
+        if not doc.path.exists():
+            raise FileNotFoundError(
+                f"{doc.path} is missing. It is gitignored: copy it from scratch/ (see sets.py)")
+        return doc.path.read_bytes()
+    pdf = pymupdf.open()                               # same as tests/test_indexing.make_pdf
+    for text in doc.pages:
+        pdf.new_page().insert_textbox(pymupdf.Rect(72, 72, 520, 700), text, fontsize=11)
+    return pdf.tobytes()

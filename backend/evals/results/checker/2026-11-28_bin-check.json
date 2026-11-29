@@ -1,0 +1,47 @@
+{
+  "minicheck-roberta-large": {
+    "repo": "lytang/MiniCheck-RoBERTa-Large",
+    "bin_revision": "74c8919647e61ed0f71bc177d94f10930f090068",
+    "safetensors_revision": "b773ffe285110d560f3261ad1f0183f14a954d5f",
+    "keys_compared": 393,
+    "unequal": [],
+    "only_in_bin": {},
+    "only_in_safetensors": [],
+    "pass": true
+  },
+  "minicheck-deberta-v3-large": {
+    "repo": "lytang/MiniCheck-DeBERTa-v3-Large",
+    "bin_revision": "2f2d01a54fa022a7ffadb76260e1ea8bc88c82bb",
+    "safetensors_revision": "60c4e0825ae044a6193ba811c5712c37548636a0",
+    "keys_compared": 394,
+    "unequal": [],
+    "only_in_bin": {},
+    "only_in_safetensors": [],
+    "pass": true
+  },
+  "minicheck-flan-t5-large": {
+    "repo": "lytang/MiniCheck-Flan-T5-Large",
+    "bin_revision": "96eafd01cee2d16cf81aaa2fb226b14f422a37b3",
+    "safetensors_revision": "5294ece54f6e7a4445bf86cd20250df6e1ce9548",
+    "keys_compared": 558,
+    "unequal": [],
+    "only_in_bin": {
+      "decoder.embed_tokens.weight": {
+        "shape": [
+          32128,
+          1024
+        ],
+        "equals_safetensors_key": "shared.weight"
+      },
+      "encoder.embed_tokens.weight": {
+        "shape": [
+          32128,
+          1024
+        ],
+        "equals_safetensors_key": "shared.weight"
+      }
+    },
+    "only_in_safetensors": [],
+    "pass": true
+  }
+}

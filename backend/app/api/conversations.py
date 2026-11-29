@@ -80,6 +80,18 @@ def _citation_json(n, chunk_id, document_id, filename, page, excerpt) -> dict:
     }
 
 
+def _claim_json(k, start, end, text, cites, supported) -> dict:
+    return {"k": k, "start": start, "end": end, "text": text, "cites": list(cites), "supported": supported}
+
+
+def _check_json(state: str | None, claims: list[dict]) -> dict | None:
+    """None = not checked (a question, a refusal, an answer saved before migration 005).
+    Scores, checker name and revision are stored for audits, not sent."""
+    if state is None:
+        return None
+    return {"state": state, "claims": sorted(claims, key=lambda c: c["k"])}
+
+
 @router.post("/workspaces/{workspace_id}/conversations", status_code=201)
 def create_conversation(
     workspace_id: uuid.UUID,
@@ -123,7 +135,7 @@ def get_conversation(
             (conversation_id,),
         ).fetchone()
         messages = conn.execute(
-            "select id, role, content, refused, created_at, standalone_question from messages "
+            "select id, role, content, refused, created_at, standalone_question, check_state from messages "
             "where conversation_id = %s order by seq",       # seq, not created_at: see migration 002
             (conversation_id,),
         ).fetchall()
@@ -133,11 +145,21 @@ def get_conversation(
             "where m.conversation_id = %s order by mc.n",
             (conversation_id,),
         ).fetchall()
+        # Same wall as citations: only rows of messages in this (already owned) conversation.
+        claims = conn.execute(
+            "select cc.message_id, cc.k, cc.start_at, cc.end_at, cc.claim_text, cc.cites, cc.supported "
+            "from message_claim_checks cc join messages m on m.id = cc.message_id "
+            "where m.conversation_id = %s order by cc.k",
+            (conversation_id,),
+        ).fetchall()
 
     # Group citations under their message: {message_id: [citation, ...]}
     by_message: dict[uuid.UUID, list[dict]] = {}
     for message_id, *fields in citations:
         by_message.setdefault(message_id, []).append(_citation_json(*fields))
+    claims_by_message: dict[uuid.UUID, list[dict]] = {}
+    for message_id, *fields in claims:
+        claims_by_message.setdefault(message_id, []).append(_claim_json(*fields))
 
     return {
         **_conversation_json(conv),
@@ -150,6 +172,7 @@ def get_conversation(
                 "created_at": m[4],
                 "search_question": m[5],      # what a user message was searched as; null on answers
                 "citations": by_message.get(m[0], []),
+                "check": _check_json(m[6], claims_by_message.get(m[0], [])),
             }
             for m in messages
         ],
@@ -214,4 +237,8 @@ def ask_question(
             _citation_json(c.n, c.chunk_id, c.document_id, c.filename, c.page, c.excerpt)
             for c in result.citations
         ],
+        "check": _check_json(
+            result.check.state,
+            [_claim_json(c.k, c.start, c.end, c.text, c.cites, c.supported) for c in result.check.claims],
+        ) if result.check else None,
     }
