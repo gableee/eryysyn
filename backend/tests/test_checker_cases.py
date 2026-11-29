@@ -5,6 +5,7 @@ Needs the gitignored evals/docs/ethics.pdf (the ethics answers are rebuilt from 
 
 import difflib
 import json
+from collections import Counter
 
 import pytest
 
@@ -167,7 +168,12 @@ def test_labels_refer_to_existing_cases_and_halves_are_balanced(cases, by_id):
     labels = {i: v for i, v in cc.load_labels().items() if not i.startswith("edit/")}   # edits: test above
     sample = {c.id for c in cc.label_sample(cases)}
     assert sample <= set(labels)                                   # the 80 sampled real claims (first batch)
-    assert sum("qwen" in i for i in sample) == sum("bonsai" in i for i in sample) == cc.PER_MODEL
+    # The first batch is the first 80 real rows of the file (counted in the file, not in label_sample, which
+    # picks PER_MODEL per model by construction): 40 per model, 53 supported / 14 unsupported / 13 unclear.
+    first = list(labels)[:2 * cc.PER_MODEL]
+    assert set(first) == sample
+    assert Counter(cc.model_of(i) for i in first) == {"qwen": cc.PER_MODEL, "bonsai": cc.PER_MODEL}
+    assert Counter(labels[i][0] for i in first) == {"supported": 53, "unsupported": 14, "unclear": 13}
     # Batch 2 (2026-11-29, scripts/sample_label_batch.py, labelled blind): every unlabelled real claim of half A
     # (54) and 50 random ones of half B. Its re-check of 14 supported labels changed none.
     batch2 = [by_id[i] for i in labels if i not in sample]

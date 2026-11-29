@@ -8,6 +8,11 @@ from app.evals.checker_metrics import (
     claim_passes,
     best_evidence,
     evaluate,
+    evaluate_floor,
+    half_rates,
+    pick_floor,
+    pick_floor_threshold,
+    passing_floor,
     loosest_within,
     median,
     passes,
@@ -171,3 +176,87 @@ def test_joined_alone_counts_and_best_evidence():
     assert best_evidence(row) == 0.9
     assert evaluate([Row("m", "unsupported", "A", 0.5), row])["false_alarms_b"] == 0
     assert best_evidence(Row("n", "supported", "A", NAN, (NAN,), None)) is None
+
+
+# --- the 90% catch floor (owner decision 2026-11-29) ---------------------------------------------------------
+
+def _sup(i, score, half="A", claim_scores=(), joined=None):
+    return Row(f"s{i}", "supported", half, score, claim_scores, joined)
+
+
+def test_floor_threshold_is_the_highest_t_with_at_most_10_percent_alarms_on_a():
+    rows = [_sup(i, 0.50 + i / 100) for i in range(20)]          # 0.50 ... 0.69; 10% of 20 = 2 alarms allowed
+    t = pick_floor_threshold(rows)
+    assert t == pytest.approx(0.52)                               # 0.50, 0.51 flagged; 0.52 passes (>=)
+    assert half_rates(rows, t)["false_alarms"] == 2
+    assert half_rates(rows, t + 1e-9)["false_alarms"] == 3       # any higher T breaks the ceiling
+
+
+def test_floor_threshold_with_ties_at_t_keeps_the_tied_rows_passing():
+    rows = [_sup(0, 0.1), *[_sup(i, 0.6) for i in range(1, 10)]]  # 10 rows, 1 alarm allowed; 9 tied at 0.6
+    t = pick_floor_threshold(rows)
+    assert t == pytest.approx(0.6)
+    assert half_rates(rows, t)["false_alarms"] == 1                 # the 9 tied rows sit exactly at T and pass
+
+
+def test_floor_threshold_counts_unscorable_first_and_needs_a_supported_case():
+    rows = [_sup(0, NAN), *[_sup(i, 0.5 + i / 100) for i in range(1, 10)]]   # 1 allowed, the NaN uses it
+    assert pick_floor_threshold(rows) == pytest.approx(0.51)          # lowest scorable row must pass
+    assert pick_floor_threshold([_sup(0, NAN), _sup(1, NAN), _sup(2, 0.9)]) is None   # 2 NaN > 0 allowed
+    with pytest.raises(ValueError):
+        pick_floor_threshold([])                                     # an empty half A: no rate to hold T down
+
+
+def test_floor_threshold_uses_the_claim_level_rule_for_multi_cite_supported_cases():
+    rows = [_sup(0, 0.1, claim_scores=(0.1, 0.2), joined=0.95),     # passes through the joined text
+            *[_sup(i, 0.8 + i / 100) for i in range(1, 10)]]
+    assert pick_floor_threshold(rows) == pytest.approx(0.82)         # 0.81 is the 1 allowed alarm, not s0
+
+
+def _floor_rows():
+    return [*[_sup(i, 0.80 + i / 100, "A") for i in range(10)],    # T = 0.81 (one alarm allowed in A)
+            *[_sup(10 + i, 0.85, "B") for i in range(10)],
+            *[Row(f"mA{i}", "unsupported", "A", 0.3) for i in range(10)],
+            *[Row(f"mB{i}", "unsupported", "B", 0.3) for i in range(9)],
+            Row("mB-multi", "unsupported", "B", 0.3, (0.3, 0.2), 0.9)]    # passes as seen through its joined text
+
+
+def test_evaluate_floor_counts_both_halves_as_seen():
+    r = evaluate_floor(_floor_rows())
+    assert r["threshold"] == pytest.approx(0.81)
+    assert (r["A"]["caught"], r["A"]["must"], r["A"]["false_alarms"]) == (10, 10, 1)
+    assert (r["B"]["caught"], r["B"]["must"], r["B"]["missed"]) == (9, 10, ["mB-multi"])
+    assert r["B"]["catch_rate"] == pytest.approx(0.9) and r["B"]["false_alarms"] == 0
+    assert (r["all"]["caught"], r["all"]["must"]) == (19, 20)
+
+
+def test_floor_gate_and_pick():
+    base = {**evaluate_floor(_floor_rows()), "fits_beside_qwen": True, "median_ms_2_4": 20.0, "peak_mb": 900}
+    assert passing_floor(base) == []                                 # exactly 90% caught in B passes
+    worse = {**base, "B": {**base["B"], "caught": 8, "catch_rate": 0.8}}
+    assert passing_floor(worse) == ["catches 8/10 in B < 90%"]
+    noisy = {**base, "B": {**base["B"], "false_alarms": 2, "fa_rate": 0.2}}
+    assert passing_floor(noisy) == ["false alarms in B 2/10 > 10%"]
+    exactly_10 = {**base, "B": {**base["B"], "false_alarms": 7, "supported": 70, "fa_rate": 7 / 70}}
+    assert passing_floor(exactly_10) == []                           # "at most 10%": 7/70 passes
+    assert passing_floor({"threshold": None, "A": None, "B": None, "all": None})
+    lighter = {**base, "peak_mb": 500}
+    better = {**base, "all": {**base["all"], "catch_rate": 0.99}, "peak_mb": 2000}
+    assert pick_floor([base, lighter]) is lighter                    # same catch and alarms: less memory
+    assert pick_floor([base, lighter, better]) is better             # catch rate first
+    assert pick_floor([worse]) is None
+
+
+def test_a_non_candidate_dtype_never_passes_or_gets_picked():
+    good = {**evaluate_floor(_floor_rows()), "fits_beside_qwen": True, "median_ms_2_4": 20.0, "peak_mb": 900}
+    other_dtype = {**good, "candidate": False, "all": {**good["all"], "catch_rate": 1.0}, "peak_mb": 100}
+    assert passing_floor(other_dtype) == ["not a candidate dtype"]
+    assert pick_floor([good, other_dtype]) is good                   # better numbers, but the wrong precision
+    assert pick_floor([other_dtype]) is None
+
+
+def test_floor_threshold_rejects_a_rate_outside_0_1():
+    rows = [_sup(i, 0.5) for i in range(5)]
+    for bad in (0, 1, 1.5, -0.1):
+        with pytest.raises(ValueError, match="max_rate"):
+            pick_floor_threshold(rows, bad)

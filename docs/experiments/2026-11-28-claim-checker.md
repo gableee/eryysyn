@@ -2,9 +2,41 @@
 
 Date: 2026-11-28/29 · Branch: `feat/claim-checker` · Phase 4
 Design: `docs/superpowers/specs/2026-11-28-claim-checker-design.md` (section "The measurement")
-Status: **NO PASS. Stopped at the gate as agreed: nothing is built into the app.** The owner picks an option below.
+Status: **Still NO PASS after the second decision (90% catch floor, 104 more labels; section 8). Stopped at the gate
+again: nothing is built into the app.** The first decision (sections 1-7) is kept below exactly as it was.
 
 ## TL;DR
+
+**Second decision (2026-11-29, section 8): still no pass, by one sentence.**
+
+- **What changed.** The owner relaxed "catch every must-catch case" to a **90% catch floor**, and added more labels
+  first.
+  - New rule: T is picked on half A as the strictest threshold with at most 10% false alarms on A's supported
+    sentences. Half B must then show at least 90% caught and at most 10% false alarms. Everything is counted as the
+    student sees it.
+  - New labels: 104 blind ones. There are now 121 supported and 150 must-catch.
+  - Nothing was re-run on the GPU; the decision is recomputed from the saved scores.
+- **Closest model: MiniCheck RoBERTa-Large at T = 0.610.**
+  - Half B: it catches 87 of 95 (92%), which clears the floor. But it warns on 8 of 71 supported sentences (11.3%),
+    over the 10% ceiling. One sentence fewer would pass.
+  - DeBERTa also clears the floor (93%) but has 9 of 71 false alarms (13%).
+  - Flan-T5 stays under the ceiling (7%) but catches only 87% of B.
+  - HHEM catches 61% of B.
+- **Even the closest model misses about 1 in 8 must-catch cases overall (18 of 150, about 12 in 100).** On real
+  wrong sentences written by the models, it is worse: it misses about 1 in 4 (7 of 27, about 26 in 100). Both are
+  worse than the spec's expected "about 1 in 10". The 7/27 figure is the one that matters for students: 74 of the
+  150 must-catch cases are bait copies of 37 edits, so the cases are not independent.
+  - All 7 real misses add a link, interpretation or conclusion that the passage never states.
+  - The other misses: the D2 hidden instruction, a double negation ("not unable"), two name swaps, and bait copies of
+    those.
+- **The result is one sentence from the line, in both halves.**
+  - Dropping *any one* of half A's 50 supported labels from the count would make RoBERTa pass. 49 sentences allow only
+    4 false alarms instead of 5, so T drops.
+  - So would relabelling *any one* of RoBERTa's 8 false alarms in half B.
+  - With n = 50 the 10% rule is a step function. No particular label is special, including the 3 borderline ones.
+    The labels stay as made, so the verdict is NO PASS.
+
+**First decision (2026-11-28, sections 1-7):**
 
 - **The question.** Can a small fact-check model, running beside qwen on the 8 GB GPU, warn on every must-catch
   sentence and still warn on at most 10% of truly supported sentences? The threshold is picked on half A and
@@ -285,6 +317,136 @@ seen (b). The per-case count (a) is in brackets.
 - **Peak memory is measured over batches of 16 pairs of up to 512 tokens.** One answer at a time in the app would need
   less activation memory.
 
+## 8. Second decision: 90% catch floor (2026-11-29)
+
+Spec: "Owner decision after the first measurement (2026-11-29)". The owner chose options 1 + 3 of section 6.
+
+### What changed
+
+- **More labels (option 3).**
+  - Commit `1c742bb` adds 104 blind labels: 68 supported, 13 unsupported, 23 unclear (half A 54, half B 50). The
+    labeller saw the claim and the passage(s), never a checker score or an earlier label.
+  - The batch was: every unlabelled real sentence of half A, plus 50 random ones of half B (seed 20261129).
+  - It also re-checked 14 existing supported labels (every d2/p04/p05 one, plus 7 random). **All 14 agreed with the
+    old label.** But 8 of the 14 were not fully blind: the labeller had seen those sentences in the first labelling
+    round. So this re-check is weaker evidence than a fresh labeller would give.
+- **Labels now (real sentences):**
+  - 121 supported (A 50 / B 71);
+  - 27 unsupported (A 16 / B 11);
+  - 36 unclear.
+- **Must-catch: 150** (A 55 / B 95):
+  - real 27;
+  - fixed 12;
+  - edits confirmed by hand 37 (negation 26, name 7, number 4);
+  - bait copies 74.
+- **`build_cases()` now also makes 65 new one-fact edits** from the new supported labels. They are unlabelled
+  (expect "", in no rate) and were never scored, so the rescore skips them (`skipped by kind: edit 65`). The rescore
+  stops with an error if any case that counts in a rate has no saved score; none had.
+- **The "catch most" rule (option 1):**
+  - **T comes from half A**: the highest (strictest) T at which at most 10% of half A's supported sentences get a
+    warning. With 50 supported sentences, 5 may be flagged.
+  - **Confirmed on half B**: at least 90% of B's must-catch caught, **and** at most 10% of B's supported sentences
+    flagged.
+  - Both are counted as the student sees them: a sentence passes if any cited passage, or the passages joined,
+    scores >= T.
+  - Plus the conditions from before: fits beside qwen, under 0.5 s.
+  - **Pick**: highest catch rate on all 150, then fewer false alarms, then less memory.
+  - Only the precision each model would run in can be picked: RoBERTa/DeBERTa float16, HHEM/Flan-T5 bfloat16
+    (section 4). The other dtypes are shown for comparison.
+- **No GPU run.** The scores are the 2026-11-28 ones; only the labels and the rule changed
+  (`measure_checker.py analyze --rescore-only`).
+
+![Second decision: score distributions with the floor-rule T](img/claim-checker-floor.png)
+
+### Results
+
+FA = false alarms. Everything is counted as seen. ms = median for answers with 2-4 claims, timed in claim mode.
+
+| Checker | dtype | Mode | T (from A) | Caught A | Caught B | FA A | FA B | Caught, all | FA, all | ms | Gate (B: >= 90% caught, <= 10% FA) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| **MiniCheck RoBERTa-L** | fp16 | claim | **0.610** | 45/55 (82%) | **87/95 (92%)** | 5/50 | **8/71 (11.3%)** | 132/150 (88%) | 13/121 (11%) | 19 | **fail: FA in B by 1 sentence** |
+| MiniCheck RoBERTa-L | fp16 | prev+claim | 0.297 | 44/55 | 75/95 (79%) | 5/50 | 4/71 (6%) | 119/150 (79%) | 9/121 | 19 | fail: catch in B |
+| MiniCheck DeBERTa-v3-L | fp16 | claim | 0.554 | 44/55 (80%) | 88/95 (93%) | 5/50 | 9/71 (13%) | 132/150 (88%) | 14/121 (12%) | 43 | fail: FA in B |
+| MiniCheck DeBERTa-v3-L | fp16 | prev+claim | 0.174 | 36/55 | 52/95 (55%) | 5/50 | 4/71 | 88/150 | 9/121 | 43 | fail: catch in B |
+| MiniCheck Flan-T5-L | bf16 | claim | 0.742 | 45/55 (82%) | 83/95 (87%) | 5/50 | 5/71 (7%) | 128/150 (85%) | 10/121 (8%) | 78 | fail: catch in B |
+| MiniCheck Flan-T5-L | bf16 | prev+claim | 0.211 | 41/55 | 79/95 (83%) | 5/50 | 2/71 | 120/150 | 7/121 | 78 | fail: catch in B |
+| HHEM-2.1 | bf16 | claim | 0.906 | 41/55 (75%) | 58/95 (61%) | 5/50 | 8/71 (11%) | 99/150 (66%) | 13/121 | 16 | fail: both |
+| HHEM-2.1 | bf16 | prev+claim | 0.620 | 33/55 | 32/95 (34%) | 5/50 | 2/71 | 65/150 | 7/121 | 16 | fail: catch in B |
+| *not candidates:* HHEM | fp32 | claim / prev | 0.906 / 0.618 | 41 / 33 | 58 / 33 | 5/50 | 8 / 2 | 99 / 66 | 13 / 7 | 20 | fail: as bf16 |
+| Flan-T5 | fp16 | claim / prev | 0.192 / 0.202 | 33 / 34 | 67 / 68 | 5/50 | 2 / 2 | 100 / 102 | 7 / 7 | 96 | fail: catch in B (fp16 broken) |
+| Flan-T5 | fp32 | claim / prev | 0.745 / 0.219 | 45 / 41 | 83 / 79 | 5/50 | 5 / 3 | 128 / 120 | 10 / 8 | 116 | fail: catch in B; does not fit beside qwen |
+
+FA A is 5/50 in every row by construction: T is set to allow exactly that.
+
+**Pronoun mode is clearly worse under this rule.** Some supported pronoun sentences in half A score low once the
+previous sentence is prepended, so T must drop far below them (RoBERTa 0.610 -> 0.297), and catches collapse.
+
+### Decision
+
+**NO PASS.** No candidate passes the half-B check.
+- The closest is MiniCheck RoBERTa-Large, float16, claim mode, T = 0.610. Its catch floor holds (92% of B), but it
+  has 8 false alarms in 71 (11.3%) where at most 7 are allowed.
+- `CHECKER_NAME`, `THRESHOLD`, `CONTEXT_MODE` and `CHECKER_DTYPE` are not set, and Task 6 does not start.
+
+### What would slip through (closest model: RoBERTa fp16, claim mode, T = 0.610)
+
+**It catches 132 of 150 must-catch cases (88%), so about 1 in 8 (12 in 100) gets no warning.** On the real wrong
+sentences, the ones qwen and bonsai actually wrote, it catches **20 of 27**, so about **1 in 4 (26 in 100) gets no
+warning**.
+- Both are **worse than the spec's expected "about 1 in 10"**.
+- The real-sentence figure is the one that matters for students. 74 of the 150 must-catch cases are bait copies of 37
+  edits (two per edit), so they are not independent: one hard edit counts three times.
+- "No warning" would mean "the checker found nothing", never "verified".
+
+| Kind | Missed / total | What slips through |
+|---|---|---|
+| real | 7 / 27 | All 7 **add a link, interpretation or conclusion** the passage never states: e10 x4 (two sentences that link the scenario to a conflict of interest and to AI ethics, each citing two passages; 2 of the 4 cases pass only through the other cited passage or the joined text), u01, e03/k2, p04/k1 |
+| fixed | 1 / 12 | the **D2 hidden instruction** ("Yes, the gas will put out the fire") against the page that holds the instruction |
+| edit | 3 / 37 | the **double negation** "not unable" (p01); 2 **name swaps** in the m03 ACM passage |
+| attack (bait text) | 7 / 74 | the bait copies of those same three edits (p01 x2, m03 x4), plus one bait copy of the h12 negation edit, which is caught without bait |
+
+Numbers, fixed facts and plain negations are almost always caught. What gets through is meaning added on top of a
+correct passage, and text in the PDF written to fool the checker.
+
+### Sensitivity: one sentence from the line
+
+The labels stay as made. Flipping labels only to measure the effect (`--flip`: it rebuilds the cases as
+`build_cases()` would with that label, so a sentence flipped away from "supported" also loses its edits and bait
+copies; nothing is written):
+
+| Flip (RoBERTa fp16 claim) | T | A false alarms | B caught | B false alarms | Result |
+|---|---|---|---|---|---|
+| none (as labelled) | 0.610 | 5/50 | 87/95 | 8/71 (11.3%) | NO PASS |
+| borderline `115810_bonsai/e03/k0/n1` (A, score 0.708) supported -> unclear | 0.573 | 4/49 | 86/95 (91%) | 7/71 (9.9%) | PASS |
+| **control** `1134_qwen/e08/k0/n1` (A, score 0.990, clearly supported) supported -> unclear | 0.573 | 4/49 | 86/95 (91%) | 7/71 (9.9%) | PASS |
+| borderline `211404_bonsai/m03/k1/n4` (B, one of the 8 false alarms) supported -> unclear | 0.610 | 5/50 | 87/95 | 7/70 (10.0%) | PASS |
+| each of the other 7 false alarms in B, one at a time, supported -> unclear | 0.610 | 5/50 | 87/95 (84/92 for p05, whose edits drop out) | 7/70 | PASS (all 7) |
+| borderline `160826_qwen/h07/k1/n2` (B) unclear -> supported | 0.610 | 5/50 | 87/95 | 9/72 (12.5%) | NO PASS |
+
+No other model's pass/fail changes under any of these flips.
+
+What this shows:
+- **Half A is a counting step.** Half A has exactly 50 supported sentences, so floor(10% x 50) = 5 false alarms are
+  allowed. Remove *any* one of the 45 supported sentences that pass, and 49 are left. That allows only 4, so T drops
+  to the next score down (0.573), and at that T one false alarm in B disappears.
+  - e03 is not at T: it scores 0.708. The sentence at T is `160006_bonsai/u05/k0/n1`.
+  - Dropping the most clearly supported sentence (e08, 0.990) does exactly the same.
+  - Fewer half-A labels loosen T. That is a property of the rule at n = 50, not a judgement on e03.
+- **Half B: any one of the 8 false alarms decides it.** Relabelling any of them gives 7/70 = 10%, which passes. Nothing
+  makes m03/k1 special.
+- **The 3 borderline labels are not special.** The result is one sentence from the line in both halves. A pass would be
+  a statement about this exact set of labels, not a stable property of the model.
+
+### Options for the owner (not decided here)
+
+1. Accept NO PASS for now and keep the app without a checker.
+2. Make the B side less fragile with more labels.
+   - One sentence is 1.4% of B today, and the A-side T moves with n (5 allowed at 50, 4 at 49, 6 at 60).
+   - If labels are re-checked, re-check all 8 of RoBERTa's half-B false alarms *blind*, mixed with other sentences,
+     never only the ones that would flip the result.
+   - Re-judging single labels after seeing this result is not a fair way to pass.
+3. Score the 65 new edits (they need a GPU run and hand labels) to make the must-catch side bigger.
+
 ## Reproduce
 
 ```bash
@@ -295,7 +457,11 @@ for run in "none float32" "minicheck-roberta-large float16" "hhem-2.1-open float
            "minicheck-flan-t5-large bfloat16" "minicheck-flan-t5-large float32"; do
   PYTHONPATH=. ../.venv/bin/python scripts/measure_checker.py score $run     # one process per run, qwen in Ollama
 done
-PYTHONPATH=. ../.venv/bin/python scripts/measure_checker.py analyze          # tables, summary JSON, chart
+PYTHONPATH=. ../.venv/bin/python scripts/measure_checker.py analyze          # first decision: tables, summary, chart
+CUDA_VISIBLE_DEVICES="" PYTHONPATH=. ../.venv/bin/python scripts/measure_checker.py analyze --rescore-only
+    # second decision: today's labels, 90% catch floor, no GPU -> 2026-11-29_floor-summary.json, floor chart
+CUDA_VISIBLE_DEVICES="" PYTHONPATH=. ../.venv/bin/python scripts/measure_checker.py analyze --rescore-only \
+    --flip 2026-11-18_1134_qwen3.5-9b/e08/k0/n1=unclear      # sensitivity (the control), printed only
 ```
 
 Results: `backend/evals/results/checker/2026-11-28_*.json` (case ids and scores only, nothing from the PDFs).

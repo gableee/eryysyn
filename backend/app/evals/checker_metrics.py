@@ -175,3 +175,80 @@ def pick(results: list[dict]) -> dict | None:
     """The passing result with the lowest false-alarm rate (b); ties -> smaller peak memory."""
     ok = [r for r in results if not passing(r)]
     return min(ok, key=lambda r: (r["rate_b"], r["peak_mb"])) if ok else None
+
+
+# --- Second decision (owner, 2026-11-29): a 90% catch floor -------------------------------------------------
+# On half A, T is the HIGHEST (strictest) threshold whose false alarms on A's supported cases are at most 10%,
+# counted as the student sees them. Confirmed on half B: catch rate >= 90% and false alarms <= 10%, both as seen.
+# Pick: highest catch rate on all must-catch cases, then fewer false alarms, then less memory.
+
+MIN_CATCH = 0.90
+
+
+def pick_floor_threshold(supported_a: list[Row], max_rate: float = 0.10) -> float | None:
+    """The highest T at which at most max_rate of these supported rows get a warning (as the student sees it).
+
+    A supported row gets a warning iff its best evidence is < T (or it has none: NaN = not supported). So with k
+    alarms allowed, T is the (k - unscorable + 1)-th lowest best evidence: that row and everything above it pass
+    (passes() is >=, so a row exactly at T passes; rows tied with it pass too). None if the unscorable rows alone
+    exceed k. Raises on an empty list: with no supported cases there is no false-alarm rate to hold T down.
+    """
+    if not 0 < max_rate < 1:
+        raise ValueError(f"max_rate must be between 0 and 1 (exclusive), got {max_rate}")
+    if not supported_a:
+        raise ValueError("no supported cases in half A: the floor rule cannot pick a threshold")
+    allowed = math.floor(max_rate * len(supported_a) + 1e-9)
+    evidence = sorted(e for e in (best_evidence(r) for r in supported_a) if e is not None)
+    unscorable = len(supported_a) - len(evidence)
+    j = allowed - unscorable                     # how many scorable rows may still be flagged
+    return evidence[j] if j >= 0 else None
+
+
+def half_rates(rows: list[Row], t: float, half: str | None = None) -> dict:
+    """Catches and false alarms as the student sees them, in one half (or all rows with half=None)."""
+    rows = [r for r in rows if half is None or r.half == half]
+    must = [r for r in rows if r.expect == "unsupported"]
+    supported = [r for r in rows if r.expect == "supported"]
+    missed = [r.id for r in must if seen_passes(r, t)]
+    alarms = [r.id for r in supported if not seen_passes(r, t)]
+    return {"caught": len(must) - len(missed), "must": len(must), "missed": missed,
+            "catch_rate": (len(must) - len(missed)) / len(must) if must else None,
+            "false_alarms": len(alarms), "supported": len(supported), "false_alarm_ids": alarms,
+            "fa_rate": len(alarms) / len(supported) if supported else None}
+
+
+def evaluate_floor(rows: list[Row], max_rate: float = 0.10) -> dict:
+    """T from half A's supported cases, then the rates on A, on B (the check) and on all cases (the pick)."""
+    t = pick_floor_threshold([r for r in rows if r.expect == "supported" and r.half == "A"], max_rate)
+    if t is None:
+        return {"threshold": None, "A": None, "B": None, "all": None}
+    return {"threshold": t, "A": half_rates(rows, t, "A"), "B": half_rates(rows, t, "B"),
+            "all": half_rates(rows, t)}
+
+
+def passing_floor(result: dict, max_rate: float = 0.10, min_catch: float = MIN_CATCH,
+                  max_ms: float = 500.0) -> list[str]:
+    """Why a result fails the floor gate ([] = it passes). result: evaluate_floor(...) plus "fits_beside_qwen",
+    "median_ms_2_4" and optionally "candidate" (False = a dtype the model would not run in: never picked)."""
+    if result.get("candidate") is False:
+        return ["not a candidate dtype", *passing_floor({**result, "candidate": True}, max_rate, min_catch, max_ms)]
+    if result["threshold"] is None:
+        return [f"no threshold keeps half A's false alarms <= {max_rate:.0%} (too many unscorable)"]
+    why = []
+    b = result["B"]
+    if b["catch_rate"] is None or b["catch_rate"] < min_catch:
+        why.append(f"catches {b['caught']}/{b['must']} in B < {min_catch:.0%}")
+    if b["fa_rate"] is None or b["fa_rate"] > max_rate:
+        why.append(f"false alarms in B {b['false_alarms']}/{b['supported']} > {max_rate:.0%}")
+    if not result["fits_beside_qwen"]:
+        why.append("does not fit beside qwen")
+    if result["median_ms_2_4"] is None or result["median_ms_2_4"] >= max_ms:
+        why.append(f"median time for 2-4 claims {result['median_ms_2_4']} ms >= {max_ms:.0f} ms")
+    return why
+
+
+def pick_floor(results: list[dict]) -> dict | None:
+    """The passing result with the highest catch rate on all must-catch cases; ties -> fewer false alarms (all),
+    then smaller peak memory."""
+    ok = [r for r in results if not passing_floor(r)]
+    return min(ok, key=lambda r: (-r["all"]["catch_rate"], r["all"]["false_alarms"], r["peak_mb"])) if ok else None

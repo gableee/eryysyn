@@ -12,6 +12,12 @@ Multi-cite sentences show the other cited passages too (a passage that holds onl
 The passages come from the PDFs, which are never committed, so the sheet must not land in the repo either.
 Only the labels (ids, label, one-line why) go into evals/checker_labels.jsonl.
 
+The selection depends on which cases are labelled already, so it is only reproducible against the same labels.
+Batch 2 (118 claims) was drawn against the labels as they were at commit 7d28367, before its own labels were added;
+run against today's file it picks fewer (the new labels are no longer "unlabelled"). To redraw batch 2 exactly:
+    git show 7d28367:backend/evals/checker_labels.jsonl > /tmp/labels-7d28367.jsonl
+    PYTHONPATH=. python scripts/sample_label_batch.py --labels /tmp/labels-7d28367.jsonl /path/outside/the/repo/x.md
+
 Usage (from backend/):
     PYTHONPATH=. python scripts/sample_label_batch.py /path/outside/the/repo/checker-batch2-sheet.md
 """
@@ -23,7 +29,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 
-from app.evals.checker_cases import Case, build_cases, group_of, load_labels   # noqa: E402
+from app.evals.checker_cases import LABELS, Case, build_cases, group_of, load_labels   # noqa: E402
 
 SEED = 20261129
 N_B = 50
@@ -45,6 +51,9 @@ def select(cases: list[Case], labels: dict[str, tuple[str, str]], seed: int = SE
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("out", type=Path, help="where to write the sheet (must be outside the repo)")
+    parser.add_argument("--labels", type=Path, default=LABELS,
+                        help="the labels the batch is drawn against (default: the live file; batch 2 used the "
+                             "file at commit 7d28367)")
     args = parser.parse_args()
     out = args.out.resolve()
     if out.is_relative_to(REPO):
@@ -52,7 +61,7 @@ def main() -> int:
         return 1
 
     cases = build_cases()
-    batch, rng = select(cases, load_labels())
+    batch, rng = select(cases, load_labels(args.labels))
     rng.shuffle(batch)
     real = {c.id: c for c in cases if c.kind == "real"}
 

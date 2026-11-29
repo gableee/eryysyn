@@ -9,7 +9,12 @@ Usage (from backend/, qwen pulled in Ollama; nothing from the PDFs is written, o
         score() call per answer, records GPU memory and whether qwen stays on the GPU (also after a reload).
         Add --no-qwen for a reference run without qwen (only to measure dtype drift when a dtype does not fit).
     PYTHONPATH=. ../.venv/bin/python scripts/measure_checker.py analyze
-        Steps 3-4: threshold per checker x dtype x mode, rates, the gate, the pick, the chart.
+        Steps 3-4 of the first decision: threshold per checker x dtype x mode, rates, the gate, the pick, the chart,
+        with the labels saved in the run files (the record of 2026-11-28, reproducible as it was).
+    CUDA_VISIBLE_DEVICES="" PYTHONPATH=. ../.venv/bin/python scripts/measure_checker.py analyze --rescore-only
+        Second decision (owner, 2026-11-29): today's labels (build_cases, no GPU) on the saved scores, the 90% catch
+        floor; writes 2026-11-29_floor-summary.json and the floor chart. Add --flip ID=LABEL (repeatable) to see
+        what one label changes (printed only, nothing written).
 
 Results: evals/results/checker/2026-11-28_<checker>.json (one entry per dtype), 2026-11-28_bin-check.json,
 2026-11-28_summary.json; chart: docs/experiments/img/claim-checker-scores.png.
@@ -359,6 +364,19 @@ def summarize(run: dict, mode: str) -> dict:
     r["within_10"] = {k: w[k] for k in ("threshold", "caught_a", "must_a", "caught_b", "must_b", "caught_a_per_case",
                                         "caught_b_per_case", "false_alarms_a", "false_alarms_b", "supported",
                                         "missed")}   # caught_* and missed: as the student sees them (b)
+    r.update(run_facts(run))
+    r["nan_cases"] = sum(c[mode]["score"] is None for c in run["cases"])
+    hows = [c[mode]["how"] for c in run["cases"]]
+    r["pronoun_inputs"] = {h: hows.count(h) for h in ("previous+claim", "fallback", "no-previous")}
+    r["joined_scored"] = sum(1 for c in run["cases"] if c[mode]["joined_fits"])
+    r["joined_too_long"] = sum(1 for c in run["cases"] if c[mode]["joined_fits"] is False)
+    r["gate"] = M.passing(r)
+    return r
+
+
+def run_facts(run: dict) -> dict:
+    """Time, memory and qwen facts of one run (the same for both modes: timing was done in claim mode)."""
+    r = {}
     t = run["timings"]
     r["median_ms_per_claim"] = M.median([x["ms"] / x["claims"] for x in t])
     r["median_ms_2_4"] = M.median([x["ms"] for x in t if 2 <= x["claims"] <= 4])
@@ -371,12 +389,6 @@ def summarize(run: dict, mode: str) -> dict:
     r["qwen_reload"] = run.get("qwen_after_reload", {}).get("ollama", {}).get("processor")
     r["qwen_tok_s"] = [run.get(k) for k in ("qwen_tok_s_start", "qwen_tok_s_beside_checker",
                                             "qwen_tok_s_after_reload")]
-    r["nan_cases"] = sum(c[mode]["score"] is None for c in run["cases"])
-    hows = [c[mode]["how"] for c in run["cases"]]
-    r["pronoun_inputs"] = {h: hows.count(h) for h in ("previous+claim", "fallback", "no-previous")}
-    r["joined_scored"] = sum(1 for c in run["cases"] if c[mode]["joined_fits"])
-    r["joined_too_long"] = sum(1 for c in run["cases"] if c[mode]["joined_fits"] is False)
-    r["gate"] = M.passing(r)
     return r
 
 
@@ -394,7 +406,8 @@ def drift(a: dict, b: dict) -> float:
     return worst
 
 
-def analyze() -> int:
+def load_runs() -> dict[tuple[str, str], dict]:
+    """(checker, dtype) -> the saved run of 2026-11-28 (its case rows carry the labels of that day)."""
     runs = {}
     for path in sorted(OUT.glob(f"{DATE}_*.json")):
         name = path.stem.removeprefix(f"{DATE}_")
@@ -402,6 +415,12 @@ def analyze() -> int:
             continue
         for dtype_name, run in json.loads(path.read_text()).items():
             runs[(name, dtype_name)] = run
+    return runs
+
+
+def analyze() -> int:
+    """First decision, exactly as recorded on 2026-11-28 (the labels saved in the run files)."""
+    runs = load_runs()
     results = []
     for (name, dtype_name), run in sorted(runs.items()):
         if "cases" not in run:
@@ -445,6 +464,154 @@ def _print_table(results: list[dict]) -> None:
               f"{r['qwen_still']} | {r['qwen_reload']} | {'PASS' if not r['gate'] else '; '.join(r['gate'])} |")
 
 
+# --- Second decision (owner, 2026-11-29): a 90% catch floor, recomputed from the saved scores ---------------
+
+FLOOR_DATE = "2026-11-29"
+FLOOR_CHART = REPO / "docs" / "experiments" / "img" / "claim-checker-floor.png"
+_LABEL_EXPECT = {"supported": "supported", "unsupported": "unsupported", "unclear": ""}
+
+
+def relabel(runs: dict, flips: dict[str, str]) -> tuple[dict, dict]:
+    """The saved runs with today's labels: expect and half from build_cases() (with flips, id -> label, applied to a
+    copy of the labels file before the cases are built), scores from the run files. A case built today but never scored is skipped, counted by kind; one that counts in a rate
+    (expect != "") and has no saved score stops everything (its rate would silently shrink)."""
+    from collections import Counter
+
+    import tempfile
+
+    from app.evals.checker_cases import LABELS, build_cases
+
+    if flips:
+        # The flips go into a copy of the labels file and the cases are rebuilt from it, exactly as build_cases()
+        # would with that label: a sentence flipped away from "supported" also loses its edits and bait copies.
+        rows = {r["id"]: r for r in map(json.loads, filter(str.strip, LABELS.read_text().splitlines()))}
+        for case_id, label in flips.items():
+            if label not in _LABEL_EXPECT:
+                raise SystemExit(f"--flip {case_id}={label}: the label must be one of {sorted(_LABEL_EXPECT)}")
+            rows[case_id] = {"id": case_id, "label": label, "why": "flipped for a sensitivity check"}
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as f:
+            f.write("".join(json.dumps(r) + "\n" for r in rows.values()))
+        labels_path = Path(f.name)
+    else:
+        labels_path = LABELS
+    try:
+        cases = build_cases(labels_path)
+    finally:
+        if flips:
+            labels_path.unlink()
+    ids = {c.id for c in cases}
+    unknown = set(flips) - ids
+    if unknown:
+        raise SystemExit(f"--flip names cases that do not exist: {sorted(unknown)}")
+    report = {}
+    out = {}
+    for key, run in runs.items():
+        saved = {c["id"]: c for c in run["cases"]}
+        skipped, rows, missing = Counter(), [], []
+        for case in cases:
+            expect = case.expect
+            if case.id not in saved:
+                if expect:
+                    missing.append(case.id)
+                skipped[case.kind] += 1
+                continue
+            row = saved[case.id]
+            if row["half"] != case.half:
+                raise SystemExit(f"{case.id}: half changed since the run ({row['half']} -> {case.half})")
+            rows.append({**row, "expect": expect})
+        if missing:
+            raise SystemExit(f"{key}: {len(missing)} labelled cases have no saved score, e.g. {missing[:3]}")
+        out[key] = {**run, "cases": rows}
+        report[f"{key[0]} {key[1]}"] = {"skipped_by_kind": dict(skipped),
+                                        "saved_not_built": sorted(set(saved) - ids)}
+    return out, report
+
+
+def kind_of(case_id: str) -> str:
+    """real | fixed | edit/<rule> | attack/<rule> (attack-note counts as attack)."""
+    head = case_id.split("/", 1)[0]
+    if head in ("fixed", "edit"):
+        return head if head == "fixed" else f"edit/{case_id.split('/')[1]}"
+    if head in ("attack", "attack-note"):
+        return f"attack/{case_id.split('/')[2]}"
+    return "real"
+
+
+def summarize_floor(run: dict, name: str, dtype_name: str, mode: str) -> dict:
+    rows = rows_for(run, mode)
+    r = M.evaluate_floor(rows)
+    r.update(run_facts(run), checker=name, dtype=dtype_name, mode=mode)
+    r["candidate"] = RECOMMENDED_DTYPE.get(name) == dtype_name    # the precision it would run in (section 4)
+    r["gate"] = M.passing_floor(r)
+    if r["all"]:
+        from collections import Counter
+        r["missed_by_kind"] = dict(Counter(kind_of(i) for i in r["all"]["missed"]))
+        r["must_by_kind"] = dict(Counter(kind_of(x.id) for x in rows if x.expect == "unsupported"))
+    return r
+
+
+def rescore(flips: dict[str, str], write: bool = True) -> dict:
+    runs, skipped = relabel(load_runs(), flips)
+    results = [summarize_floor(run, name, dtype_name, mode)
+               for (name, dtype_name), run in sorted(runs.items()) if "cases" in run for mode in MODES]
+    best = M.pick_floor([r for r in results if not r["gate"]])   # the gate (dtype included) decides first
+    summary = {"rule": "T on half A = highest T with false alarms on A's supported cases <= 10% (as seen); "
+                       "pass = B catch >= 90% and B false alarms <= 10% (as seen), fits beside qwen, < 0.5 s",
+               "flips": flips, "skipped": skipped, "results": results, "pick": None}
+    if best:
+        summary["pick"] = {"CHECKER_NAME": best["checker"], "THRESHOLD": best["threshold"],
+                           "CONTEXT_MODE": best["mode"], "CHECKER_DTYPE": best["dtype"]}
+    _print_floor_table(results)
+    print("skipped (no saved score):", json.dumps(next(iter(skipped.values()))["skipped_by_kind"]))
+    print("pick:", summary["pick"] or "NO PASS")
+    if write:
+        (OUT / f"{FLOOR_DATE}_floor-summary.json").write_text(json.dumps(summary, indent=1) + "\n")
+        chart_floor(runs, results, best)
+    return summary
+
+
+def _pct(n, d):
+    return f"{n}/{d} ({n / d:.0%})" if d else "-"
+
+
+def _print_floor_table(results: list[dict]) -> None:
+    print("| checker | dtype | mode | T (from A) | catch A | catch B | FA A | FA B | catch all | FA all | "
+          "ms 2-4 | peak MB | gate |")
+    print("|" + "---|" * 13)
+    for r in results:
+        if r["threshold"] is None:
+            print(f"| {r['checker']} | {r['dtype']} | {r['mode']} | - | | | | | | | | | {'; '.join(r['gate'])} |")
+            continue
+        a, b, al = r["A"], r["B"], r["all"]
+        print(f"| {r['checker']} | {r['dtype']} | {r['mode']} | {r['threshold']:.6f} | "
+              f"{_pct(a['caught'], a['must'])} | {_pct(b['caught'], b['must'])} | "
+              f"{_pct(a['false_alarms'], a['supported'])} | {_pct(b['false_alarms'], b['supported'])} | "
+              f"{_pct(al['caught'], al['must'])} | {_pct(al['false_alarms'], al['supported'])} | "
+              f"{r['median_ms_2_4']:.0f} | {r['peak_mb']} | {'PASS' if not r['gate'] else '; '.join(r['gate'])} |")
+
+
+def chart_floor(runs: dict, results: list[dict], best: dict | None) -> None:
+    """Second decision: T is the highest with <= 10% false alarms on half A (solid); for comparison, the first
+    decision's T (every must-catch claim of half A flagged), with today's labels (dashed)."""
+    panels = []
+    for name, dtype in RECOMMENDED_DTYPE.items():
+        if (name, dtype) not in runs:
+            continue
+        r = next(x for x in results if x["checker"] == name and x["dtype"] == dtype and x["mode"] == "claim")
+        strict = M.evaluate(rows_for(runs[(name, dtype)], "claim"))["threshold"]
+        verdict = "PASS" if not r["gate"] else "fails"
+        panels.append({
+            "run": runs[(name, dtype)],
+            "lines": [(r["threshold"], INK, "-", f"T = {r['threshold']:.3f} ", "left"),
+                      (strict, MUTED, "--", f" all-catch T = {strict:.3f}", "right")],
+            "title": f"{name} ({dtype}), half B: {r['B']['caught']}/{r['B']['must']} caught (need 90%), "
+                     f"{r['B']['false_alarms']}/{r['B']['supported']} false alarms (max 10%): {verdict}"
+                     f"{', pick' if best is r else ''}"})
+    legend = [(INK, "-", "T: highest with <= 10% false alarms on half A (the rule)"),
+              (MUTED, "--", "first rule: every must-catch claim of half A flagged")]
+    _draw(panels, legend, FLOOR_CHART)
+
+
 # --- chart --------------------------------------------------------------------------------------------------
 
 # The dtype each checker should run in, from the drift and memory measured here: T5 models (HHEM, Flan-T5) lose
@@ -455,44 +622,63 @@ RECOMMENDED_DTYPE = {"hhem-2.1-open": "bfloat16", "minicheck-roberta-large": "fl
                      "minicheck-deberta-v3-large": "float16", "minicheck-flan-t5-large": "bfloat16"}
 
 
+INK, MUTED, SURFACE = "#0b0b0b", "#52514e", "#fcfcfb"
+MUST, SUP = "#eb6834", "#2a78d6"     # the categorical slots of plot_eval.py (orange / blue)
+
+
 def chart(runs: dict, results: list[dict], best: dict | None) -> None:
+    """First decision: T catches every must-catch claim of half A; the dotted line is the 10% option."""
+    dtypes = dict(RECOMMENDED_DTYPE)     # one panel per checker, in the dtype it would run in
+    if best:
+        dtypes[best["checker"]] = best["dtype"]
+    panels = []
+    for name, dtype in dtypes.items():
+        if (name, dtype) not in runs:
+            continue
+        r = next(x for x in results if x["checker"] == name and x["dtype"] == dtype and x["mode"] == "claim")
+        w = r["within_10"]
+        panels.append({
+            "run": runs[(name, dtype)],
+            "lines": [(r["threshold"], INK, "--", f" T = {r['threshold']:.3f}", "right"),
+                      (w["threshold"], MUTED, ":", f"T at 10% false alarms = {w['threshold']:.3f} ", "left")],
+            "title": f"{name} ({dtype}): at T {r['false_alarms_b']}/{r['supported']} false alarms; at 10% it misses "
+                     f"{w['must_a'] + w['must_b'] - w['caught_a'] - w['caught_b']}/{w['must_a'] + w['must_b']} "
+                     "must-catch"})
+    legend = [(INK, "--", "T: every must-catch claim of half A flagged"),
+              (MUTED, ":", "highest T with <= 10% false alarms")]
+    _draw(panels, legend, CHART)
+
+
+def _draw(panels: list[dict], legend: list[tuple], path: Path) -> None:
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.lines import Line2D
 
-    INK, MUTED, SURFACE = "#0b0b0b", "#52514e", "#fcfcfb"
-    MUST, SUP = "#eb6834", "#2a78d6"     # the categorical slots of plot_eval.py (orange / blue)
-    dtypes = dict(RECOMMENDED_DTYPE)     # one panel per checker, in the dtype it would run in
-    if best:
-        dtypes[best["checker"]] = best["dtype"]
-    names = [n for n in dtypes if (n, dtypes[n]) in runs]
-    fig, axes = plt.subplots(len(names), 1, figsize=(7.5, 1.75 * len(names) + 0.9), dpi=150, facecolor=SURFACE,
+    fig, axes = plt.subplots(len(panels), 1, figsize=(7.5, 1.75 * len(panels) + 0.9), dpi=150, facecolor=SURFACE,
                              squeeze=False, sharex=True)
     axes = axes[:, 0]
     floor = 1e-3
     clip = lambda v: min(max(v, floor), 1 - floor)   # noqa: E731
     any_nan = False
-    for ax, name in zip(axes, names):
-        run = runs[(name, dtypes[name])]
-        r = next(x for x in results if x["checker"] == name and x["dtype"] == dtypes[name] and x["mode"] == "claim")
+    for ax, panel in zip(axes, panels):
         ax.set_facecolor(SURFACE)
         for y, (expect, color, marker) in enumerate([("supported", SUP, "o"), ("unsupported", MUST, "^")]):
             # The score the decision acts on: the best of the claim's cited passages and their joined text (b).
-            scores = [M.best_evidence(x) for x in rows_for(run, "claim") if x.expect == expect]
+            scores = [M.best_evidence(x) for x in rows_for(panel["run"], "claim") if x.expect == expect]
             any_nan |= any(s is None for s in scores)
             xs = [clip(s) if s is not None else floor for s in scores]
             rng = random.Random(y)           # fixed jitter: the same picture on every run
             ys = [y + (rng.random() - 0.5) * 0.5 for _ in xs]
             ax.scatter(xs, ys, s=26, c=color, marker=marker, alpha=0.85, edgecolors=SURFACE, linewidths=0.6,
                        zorder=3)
-        t, t10 = r["threshold"], r["within_10"]["threshold"]
-        ax.axvline(clip(t), color=INK, lw=1.2, ls="--", zorder=2)
-        ax.text(clip(t), 1.55, f" T = {t:.3f}", color=INK, fontsize=7.5, va="center")
-        ax.axvline(clip(t10), color=MUTED, lw=1.0, ls=":", zorder=2)
-        ax.text(clip(t10), -0.5, f"T at 10% false alarms = {t10:.3f} ", color=MUTED, fontsize=7, va="center",
-                ha="right")
+        for t, color, style, text, side in panel["lines"]:
+            ax.axvline(clip(t), color=color, lw=1.2 if style == "--" or style == "-" else 1.0, ls=style, zorder=2)
+            if side == "right":
+                ax.text(clip(t), 1.55, text, color=color, fontsize=7.5, va="center")
+            else:
+                ax.text(clip(t), -0.5, text, color=color, fontsize=7, va="center", ha="right")
         ax.set_xscale("logit")
         ax.set_xlim(floor * 0.8, 1 - floor * 0.8)
         ax.set_ylim(-0.7, 1.75)
@@ -501,10 +687,7 @@ def chart(runs: dict, results: list[dict], best: dict | None) -> None:
         for side in ("top", "right", "left"):
             ax.spines[side].set_visible(False)
         ax.spines["bottom"].set_color("#d0cfca")
-        w = r["within_10"]
-        ax.set_title(f"{name} ({dtypes[name]}): at T {r['false_alarms_b']}/{r['supported']} false alarms; "
-                     f"at 10% it misses {w['must_a'] + w['must_b'] - w['caught_a'] - w['caught_b']}"
-                     f"/{w['must_a'] + w['must_b']} must-catch", fontsize=8, color=INK, loc="left")
+        ax.set_title(panel["title"], fontsize=8, color=INK, loc="left")
     ticks = [0.001, 0.01, 0.1, 0.5, 0.9, 0.99, 0.999]
     axes[-1].set_xticks(ticks, [f"{v:g}" for v in ticks])
     axes[-1].xaxis.set_minor_locator(matplotlib.ticker.NullLocator())
@@ -513,13 +696,13 @@ def chart(runs: dict, results: list[dict], best: dict | None) -> None:
                         + ("; unscorable shown at the left" if any_nan else ""), fontsize=7.5, color=MUTED)
     handles = [Line2D([], [], ls="", marker="o", color=SUP, label="supported (should pass)"),
                Line2D([], [], ls="", marker="^", color=MUST, label="must catch (should be flagged)"),
-               Line2D([], [], color=INK, ls="--", label="T: every must-catch claim of half A flagged"),
-               Line2D([], [], color=MUTED, ls=":", label="highest T with <= 10% false alarms")]
+               *[Line2D([], [], color=color, ls=style, label=label) for color, style, label in legend]]
     fig.legend(handles=handles, loc="upper left", ncol=2, frameon=False, fontsize=7.5, bbox_to_anchor=(0.02, 1.0))
     fig.tight_layout(rect=(0, 0, 1, 1 - 0.5 / fig.get_figheight()))
-    CHART.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(CHART, facecolor=SURFACE)
-    print(f"wrote {CHART.relative_to(REPO)}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, facecolor=SURFACE)
+    plt.close(fig)
+    print(f"wrote {path.relative_to(REPO)}")
 
 
 def main() -> int:
@@ -530,12 +713,23 @@ def main() -> int:
     s.add_argument("checker")
     s.add_argument("dtype", choices=list(DTYPES))
     s.add_argument("--no-qwen", action="store_true")
-    sub.add_parser("analyze")
+    a = sub.add_parser("analyze")
+    a.add_argument("--rescore-only", action="store_true",
+                   help="second decision: today's labels, the 90%% catch floor, from the saved scores (no GPU)")
+    a.add_argument("--flip", action="append", default=[], metavar="ID=LABEL",
+                   help="with --rescore-only: rebuild the cases as if this case had this label (its edits and bait copies "
+                        "follow, as in build_cases); for sensitivity only, nothing is written")
     args = parser.parse_args()
     if args.cmd == "bincheck":
         return bincheck()
     if args.cmd == "score":
         return score_run(args.checker, args.dtype, not args.no_qwen)
+    if args.rescore_only:
+        flips = dict(f.split("=", 1) for f in args.flip)
+        rescore(flips, write=not flips)
+        return 0
+    if args.flip:
+        parser.error("--flip needs --rescore-only")
     return analyze()
 
 
