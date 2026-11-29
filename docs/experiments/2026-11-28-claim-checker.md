@@ -247,6 +247,7 @@ If any model is used later:
 - **HHEM and Flan-T5: bfloat16.** bfloat16 keeps float32's range; float16 does not, and T5 models overflow there.
 - **RoBERTa and DeBERTa: float16**, but RoBERTa's float16 drift must be checked first. Run
   `score minicheck-roberta-large float32 --no-qwen` and compare before adopting option 1.
+  (2026-11-29: not run; see section 9.)
 
 ## 5. Decision
 
@@ -273,7 +274,7 @@ seen (b). The per-case count (a) is in brackets.
      slip through: double negation, bait text, added interpretation, and sentences whose joined passages look
      supportive.
    - The misses would need a held-out check (this T is picked on all data).
-   - RoBERTa's float16 drift would also need measuring first (section 4).
+   - RoBERTa's float16 drift would also need measuring first (section 4). (2026-11-29: not run; see section 9.)
 2. **Loosen the ceiling.** At T (b), RoBERTa gives 53% false alarms. This option only works with a ceiling of about
    53%, which would make the amber line noise.
 3. **More labels.** 53 supported is few: one sentence is 1.9%.
@@ -463,7 +464,11 @@ beats no check at all.
 | `CHECKER_NAME` | `minicheck-roberta-large` (pinned in `app/rag/check.py`) |
 | `THRESHOLD` | `0.610265` (picked on half A, section 8) |
 | `CONTEXT_MODE` | `"claim"` (the pronoun mode catches only 75/95 in B) |
-| `CHECKER_DTYPE` | float16 (drift < 0.001; 855 MB peak, about 19 ms for a 2-4 claim answer) |
+| `CHECKER_DTYPE` | float16 (855 MB peak, about 19 ms for a 2-4 claim answer) |
+
+Note on the float16 drift (2026-11-29): the fp16-vs-fp32 drift for RoBERTa (< 0.001) was measured on 2 short pairs only,
+never on the 420 cases, and the fp32 run was not done. The threshold was picked on fp16 scores and the app runs fp16 on the
+GPU, so the app's verdicts match what was measured. Only the CPU fallback (fp32, never measured) depends on the drift.
 
 What the student gets: an amber "couldn't confirm" on about 1 in 9 truly supported sentences, and no warning on about
 1 in 8 wrong cited sentences (about 1 in 4 of the real ones). Known blind spots, left for later: double negation
