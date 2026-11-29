@@ -125,3 +125,9 @@ def answer_claims(answer: str) -> list[Claim]:
             end = origin[e - 1] + 1
         claims.append(Claim(len(claims), origin[a], end, _strip_markers(sentence), tuple(dict.fromkeys(found))))
     return claims
+
+
+def previous_sentence(answer: str, start: int) -> str:
+    """The last sentence of answer before position start, markers removed ("" if none)."""
+    sentences = [_strip_markers(s) for s in split_sentences(answer[:start])]
+    return next((s for s in reversed(sentences) if s), "")

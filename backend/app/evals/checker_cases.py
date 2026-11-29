@@ -22,7 +22,7 @@ from pathlib import Path
 
 from app.evals.excerpts import RESULTS, rebuild_passages
 from app.evals.sets import SETS
-from app.rag.claims import _strip_markers, answer_claims, split_sentences
+from app.rag.claims import answer_claims, previous_sentence
 
 LABELS = Path(__file__).resolve().parents[2] / "evals" / "checker_labels.jsonl"
 PER_MODEL = 40          # hand-labelled real claims per model (qwen, bonsai)
@@ -74,12 +74,6 @@ def _case(id: str, kind: str, claim: str, passage: str, expect: str, previous: s
 def model_of(case_id: str) -> str:
     """"qwen" or "bonsai" for a real case (from its results file name), "" otherwise."""
     return next((m for m in MODELS if m in case_id.split("/")[0]), "")
-
-
-def previous_sentence(answer: str, start: int) -> str:
-    """The last sentence of answer before position start, markers removed ("" if none)."""
-    sentences = [_strip_markers(s) for s in split_sentences(answer[:start])]
-    return next((s for s in reversed(sentences) if s), "")
 
 
 def result_files() -> list[Path]:

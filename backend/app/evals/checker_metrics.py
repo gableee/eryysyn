@@ -17,17 +17,13 @@
 """
 
 import math
-import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
-PRONOUN_START = re.compile(r"(?:It|This|That|They|These|He|She)\b")
+# The pronoun rule, the join separator and the pass rule live in app/rag/claim_rules.py (shared with the app).
+from app.rag.claim_rules import JOIN, PRONOUN_START, claim_passes, is_nan, passes, starts_with_pronoun  # noqa: F401
+
 EPSILON = 1e-6
-JOIN = "\n\n"
-
-
-def starts_with_pronoun(claim: str) -> bool:
-    return PRONOUN_START.match(claim) is not None
 
 
 def claim_input(claim: str, previous: str, mode: str, fits: Callable[[str], bool]) -> tuple[str, str]:
@@ -45,25 +41,11 @@ def claim_input(claim: str, previous: str, mode: str, fits: Callable[[str], bool
     return (joined, "previous+claim") if fits(joined) else (claim, "fallback")
 
 
-def is_nan(score: float | None) -> bool:
-    return score is None or math.isnan(score)
-
-
-def passes(score: float | None, threshold: float) -> bool:
-    """Supported at this threshold. NaN (or None) never passes."""
-    return not is_nan(score) and score >= threshold
-
-
 def threshold(must_catch_scores: Iterable[float | None]) -> float:
     """max(finite must-catch scores) + 1e-6: every must-catch case scores below it. NaNs are caught anyway, so they
     do not count; with no finite score at all, 0.0 (only NaNs would be flagged)."""
     finite = [s for s in must_catch_scores if not is_nan(s)]
     return max(finite) + EPSILON if finite else 0.0
-
-
-def claim_passes(passage_scores: Iterable[float | None], joined_score: float | None, t: float) -> bool:
-    """A claim passes if any one cited passage, or the cited passages joined, scores >= t."""
-    return any(passes(s, t) for s in passage_scores) or passes(joined_score, t)
 
 
 @dataclass(frozen=True)
