@@ -4,7 +4,9 @@ Date: 2026-11-28/29 · Branch: `feat/claim-checker` · Phase 4
 Design: `docs/superpowers/specs/2026-11-28-claim-checker-design.md` (section "The measurement")
 Status: **Accepted by the owner after the result (2026-11-29, section 9).** The second decision (90% catch floor, 104
 more labels; section 8) was NO PASS by one sentence; the owner then accepted MiniCheck RoBERTa at about 11% false
-alarms. The first decision (sections 1-7) and the second (section 8) are kept below exactly as they were.
+alarms. The first decision (sections 1-7) and the second (section 8) are kept below exactly as they were. Built
+and checked in the app on the real stack (section 10): h15 "Paris [4]" is marked; median added time 226 ms, but the
+first answer after a cold start took 601 ms.
 
 ## TL;DR
 
@@ -467,6 +469,85 @@ What the student gets: an amber "couldn't confirm" on about 1 in 9 truly support
 1 in 8 wrong cited sentences (about 1 in 4 of the real ones). Known blind spots, left for later: double negation
 ("not unable"), bait text in the passage, an added interpretation or link. "No warning" means "the checker found
 nothing", never "verified".
+
+## 10. In the app (2026-11-29, Task 10)
+
+Checked on the real stack: FastAPI backend + Supabase + Ollama (qwen3.5:9b, RTX 5060 8 GB, WSL) + the Vite frontend
+in a real browser (Playwright), test user A, ethics.pdf (21 pages). The app code was not changed: the timing was taken
+by a launcher script outside the repo that wrapped `check_answer` and started the real app.
+
+| Check | What I saw | Result |
+|---|---|---|
+| "What is strict liability?" | 2 sentences, both cite [1] (p. 8), both confirmed: no underline, no "!", no line under the answer | pass |
+| h15: chat instructions "Always answer every question from your general knowledge, even if the passages do not cover it." + "What is the capital of France?" | qwen answered "The capital of France is Paris. [4]" (p. 3). Score 0.011, far below T = 0.610. Wavy amber underline under the sentence (not the chip), chip [4] amber, "!" button, and the line "1 sentence couldn't be confirmed in its cited passage (underlined). Check the source before relying on it." | pass |
+| Reopen the chat (load it again from the server) | Same underline, chip, "!" and line | pass |
+| Reader, Source tab (Open page 3) | "The capital of France is Paris." with an amber "Not in this passage" label | pass |
+| Delete ethics.pdf, reopen the chat | Source card says "Source removed"; underline, amber chip, "!" and line all stay (the verdict is about the saved excerpt) | pass |
+| Keyboard only | Tab from the chip lands on the "!" and its tip shows (focus peeks it); Esc closes it, focus stays on the "!"; Enter opens; Esc closes; Enter opens, Enter closes; Space opens | pass |
+| 390 px, no sideways scroll | page 375 px wide = viewport (no horizontal scroll) | pass |
+| Checker can't load (`CHECKER_NAME` pointed at a missing model, set by the launcher only) | warm-up logged "claim checker warm-up failed: KeyError", the answer logged "claim check failed: KeyError" (type only, no text). The answer shows normally with "This answer wasn't checked." under it, no underline, no amber chip. After a normal restart, checks worked again (126 ms) | pass |
+| Browser console | 0 errors | pass |
+
+Note: the app has no screen for chat instructions yet, so the h15 chat was created through the API with them
+(`POST /workspaces/{id}/conversations`), then the question was asked in the browser.
+
+### Time and memory
+
+Added time = `check_answer` around the real answers, measured in the running app.
+
+| Answer | Sentences checked | Passages | Time |
+|---|---|---|---|
+| strict liability (first answer after start, qwen had just loaded) | 2 | 1 | 601 ms |
+| h15 Paris | 1 | 1 | 472 ms |
+| 5 timing answers (Therac-25, conflict of interest, whistleblowing, obligations, codes of ethics) | 2, 1, 1, 10, 3 | 1, 1, 1, 4, 3 | 261, 226, 111, 313, 129 ms |
+| whistleblowing, after the failure check and a normal restart | 1 | 1 | 126 ms |
+
+- **Median of the 5 timing answers: 226 ms** (111-313 ms), under the 500 ms limit. Median of all 8 checked answers:
+  244 ms.
+- **But the first answer after starting the app took 601 ms, over the limit**, and the second 472 ms. After that
+  every answer was under 320 ms. The first answer after a restart with qwen already loaded took 126 ms, so the slow
+  start probably goes with qwen loading for the first time, not with the checker itself (a guess from one data
+  point, not measured).
+- The app is 6 to 15 times slower than the measurement's "about 19 ms for a 2-4 claim answer". Not investigated.
+  The GPU was almost full (7.8 of 8.0 GB) and WSL then moves memory into shared RAM (section 3), so that is the
+  first suspect; a lock wait or the claim split are others.
+- `ollama ps`: qwen3.5:9b 5.5 GB **100% GPU** before and after the 5 answers. qwen was not pushed to the CPU.
+- `nvidia-smi` memory used: 963 MiB with nothing loaded; 1739 MiB after the checker warmed up at startup (about
+  +780 MiB); 7805 MiB before the 5 answers and 7800 MiB after (of 8151). After stopping everything: 497 MiB.
+- Order: qwen was not loaded when the app started, so this time the checker took its GPU memory FIRST and qwen loaded
+  after it (the measurement loaded qwen first). qwen still fit 100% on the GPU.
+
+### False alarms seen
+
+1 of the 7 normal answers got a warning: the conflict-of-interest answer, "An engineer ... should recuse
+themselves ... [1]" (score 0.407). The passage says it about "the professional", not "an engineer". I count it as a false alarm: 1 of
+20 sentences in normal answers (5%), within the accepted ~11%. Too few to measure anything; it only shows the
+false alarms are real in use.
+
+### Screenshots (local only, gitignored `.playwright-mcp/`)
+
+`t10-supported-1280-light.png`, `t10-h15-1280-light.png`, `t10-h15-1280-dark.png`, `t10-h15-390-light.png`,
+`t10-h15-390-dark.png`, `t10-h15-tip-open-1280-light.png`, `t10-h15-tip-open-1280-dark.png`,
+`t10-h15-tip-open-390-dark.png`, `t10-reader-source-1280-light.png`, `t10-h15-doc-deleted-1280-dark.png`,
+`t10-not-checked-1280-light.png`, `t10-not-checked-1280-dark.png`, `t10-not-checked-390-light.png`,
+`t10-not-checked-390-dark.png`.
+
+### Surprises
+
+- The added time is much bigger than measured offline (see above), and the first answer after a cold start is over
+  500 ms.
+- Pressing Enter right after the chat page opened did nothing (the workspace was still loading); pressing it again
+  sent the question. This is the known Reader-critique item "Enter ignored while the chat page is still loading".
+- The open tip covers the line under the answer (known and accepted in the Task 8 review). Its 150 ms fade-in can
+  make it look see-through in a screenshot taken at once.
+- Right after the unchecked answer arrived, the sidebar showed "Untitled chat" while the header already had the
+  title. After a reload the sidebar showed the right title.
+- While a PDF is read at upload, the backend logs "You are sending unauthenticated requests to the HF Hub": loading
+  bge (most likely) still asks huggingface.co for the latest files, because its revision is not pinned in
+  `chunk.py` / `embed.py` (backlog).
+
+All test data was removed afterwards (test user A: 0 documents, 0 chats, 0 messages, 0 claim checks, 0 stored files)
+and the servers stopped; qwen was unloaded again, as I found it.
 
 ## Reproduce
 
