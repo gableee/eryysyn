@@ -1,5 +1,6 @@
 import { claimsFor, supportForCitation } from '../../shared/evidence'
 import styles from './Chat.module.css'
+import { NOT_IN_PASSAGE } from './checkCopy'
 import { useConversation } from './hooks'
 import { SourceCard } from './SourceCard'
 
@@ -31,12 +32,19 @@ export function ReaderSource({ conversationId, answerId, n, missingOnPage }: Pro
   // with none on the page it would promise a green bar that is not there (final review F4)
   const explain = supportForCitation(answer.content, n, citation.excerpt).marks.length > 0 && missingOnPage !== 'all'
 
+  // the tag shows only for a finished check that has this exact sentence citing [n] and says it is unsupported;
+  // no match means no tag (never a guess). The verdict is per claim, so a claim citing [1] and [2] gets it in both.
+  const unconfirmed = (claim: string) => answer.check?.state === 'checked' &&
+    answer.check.claims.some((c) => c.text === claim && c.cites.includes(n) && !c.supported)
+
   return (
     <div className={styles.readerSource}>
       <h2 className={styles.panelTitle}>From your answer</h2>
       {question && <p className={styles.panelFor}>For: {question}</p>}
       <ul className={styles.claims}>
-        {claimsFor(answer.content, n).map((claim, i) => <li key={i}>{claim}</li>)}
+        {claimsFor(answer.content, n).map((claim, i) => (
+          <li key={i}>{claim}{unconfirmed(claim) && <> <span className={styles.notInPassage}>{NOT_IN_PASSAGE}</span></>}</li>
+        ))}
       </ul>
       {missingOnPage === 'all' && <p className={styles.notice}>Not found on this page: marked in the excerpt only.</p>}
       {missingOnPage === 'some' && <p className={styles.notice}>Not all of these are marked on the page: the excerpt below has every mark.</p>}

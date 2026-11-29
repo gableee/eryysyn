@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../shared/http'
-import type { ChatMessage, Citation, ConversationDetail } from './types'
+import type { AnswerCheck, ChatMessage, Citation, ConversationDetail } from './types'
 
 vi.mock('../../shared/workspace', () => ({ useWorkspaceId: () => ({ workspaceId: 'w1', isLoading: false, error: null }) }))
 const api = vi.hoisted(() => ({
@@ -14,6 +14,7 @@ vi.mock('./api', () => api)
 
 import { ReaderChat } from './ReaderChat'
 import { ReaderSource } from './ReaderSource'
+import { NOT_IN_PASSAGE } from './checkCopy'
 
 const cite: Citation = { n: 1, chunk_id: 'c1', document_id: 'd1', filename: 'ethics.pdf', page: 8, excerpt: 'A is true here. B holds too.' }
 const msg = (id: string, role: 'user' | 'assistant', content: string, citations: Citation[] = []): ChatMessage =>
@@ -158,5 +159,50 @@ describe('ReaderChat (the Chat tab)', () => {
     await waitFor(() => expect(onStarted).toHaveBeenCalledWith('new1'))
     await waitFor(() => expect(api.sendMessage).toHaveBeenCalledWith('new1', 'What is this?'))
     expect(api.sendMessage).not.toHaveBeenCalledWith('gone', expect.anything())
+  })
+})
+
+describe('ReaderSource: "Not in this passage" tag', () => {
+  const answer = 'A is true [1]. B holds [1]. C is odd [1] [2].'
+  const claim = (k: number, text: string, cites: number[], supported: boolean) => ({ k, start: 0, end: 0, text, cites, supported })
+  const withCheck = (check: AnswerCheck | null): ConversationDetail =>
+    conv([msg('u1', 'user', 'Q'), { ...msg('a1', 'assistant', answer, [cite, { ...cite, n: 2, chunk_id: 'c2' }]), check }])
+  const checked = (supported: [boolean, boolean, boolean]): AnswerCheck => ({
+    state: 'checked',
+    claims: [claim(0, 'A is true.', [1], supported[0]), claim(1, 'B holds.', [1], supported[1]), claim(2, 'C is odd.', [1, 2], supported[2])],
+  })
+  const open = async (n: number, c: ConversationDetail) => {
+    api.getConversation.mockResolvedValue(c)
+    show(<ReaderSource conversationId="c1" answerId="a1" n={n} missingOnPage={null} />)
+    await screen.findAllByRole('listitem')
+  }
+  const items = () => screen.getAllByRole('listitem')
+
+  it('tags only the unsupported claim, as real text', async () => {
+    await open(1, withCheck(checked([true, false, true])))
+    expect(screen.getAllByText(NOT_IN_PASSAGE)).toHaveLength(1)
+    expect(items()[1]).toHaveTextContent(NOT_IN_PASSAGE)
+    expect(items()[0]).not.toHaveTextContent(NOT_IN_PASSAGE)
+  })
+  it('no tag when every claim is supported', async () => {
+    await open(1, withCheck(checked([true, true, true])))
+    expect(screen.queryByText(NOT_IN_PASSAGE)).toBeNull()
+  })
+  it('no tag on an old answer (check null)', async () => {
+    await open(1, withCheck(null))
+    expect(screen.queryByText(NOT_IN_PASSAGE)).toBeNull()
+  })
+  it('no tag when the check failed', async () => {
+    await open(1, withCheck({ ...checked([false, false, false]), state: 'failed' }))
+    expect(screen.queryByText(NOT_IN_PASSAGE)).toBeNull()
+  })
+  it('no tag when no check claim matches the text', async () => {
+    await open(1, withCheck({ state: 'checked', claims: [claim(0, 'Something else', [1], false)] }))
+    expect(screen.queryByText(NOT_IN_PASSAGE)).toBeNull()
+  })
+  it('a multi-cite claim is tagged in each cited passage by its own verdict', async () => {
+    await open(2, withCheck(checked([true, true, false])))
+    expect(items()).toHaveLength(1)
+    expect(items()[0]).toHaveTextContent(NOT_IN_PASSAGE)
   })
 })
