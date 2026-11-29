@@ -135,6 +135,20 @@ The first measurement was NO PASS: catching *every* must-catch case cost 53% fal
 - New labels change only `checker_labels.jsonl`; all cases are already scored, so this is recomputed from the saved
   scores without the GPU.
 
+### Owner decision after the second measurement (2026-11-29): accept about 11%
+
+The 90% floor result was NO PASS by one sentence in each half (MiniCheck RoBERTa: half B 87/95 caught, 8/71 = 11.3%
+false alarms). **The owner accepted it after seeing the result** ("go with B"): the 10% ceiling was the owner's own
+number, 8/71 vs 7/71 is within what 71 sentences can tell apart, and this spec already says occasional false alarms
+are acceptable when the wording is honest. This moved line is written down here and in the record, not hidden.
+
+- Built with: `CHECKER_NAME = "minicheck-roberta-large"`, `THRESHOLD = 0.610265` (picked on half A),
+  `CONTEXT_MODE = "claim"`, `CHECKER_DTYPE = float16`. 855 MB peak, about 19 ms for a 2-4 claim answer.
+- Known limit, stated in CONTEXT and the record: about 1 in 8 wrong cited sentences (about 1 in 4 of real ones) get
+  no warning: double negation ("not unable"), bait text in the passage, an added interpretation. "No warning" means
+  "the checker found nothing", never "verified".
+- Not solved here (backlog): double negation and other polarity tricks, added interpretations, bait text.
+
 ## Approaches considered
 
 | Part | Options | Chosen and why |

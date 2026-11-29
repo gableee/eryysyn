@@ -2,8 +2,9 @@
 
 Date: 2026-11-28/29 · Branch: `feat/claim-checker` · Phase 4
 Design: `docs/superpowers/specs/2026-11-28-claim-checker-design.md` (section "The measurement")
-Status: **Still NO PASS after the second decision (90% catch floor, 104 more labels; section 8). Stopped at the gate
-again: nothing is built into the app.** The first decision (sections 1-7) is kept below exactly as it was.
+Status: **Accepted by the owner after the result (2026-11-29, section 9).** The second decision (90% catch floor, 104
+more labels; section 8) was NO PASS by one sentence; the owner then accepted MiniCheck RoBERTa at about 11% false
+alarms. The first decision (sections 1-7) and the second (section 8) are kept below exactly as they were.
 
 ## TL;DR
 
@@ -446,6 +447,26 @@ What this shows:
      never only the ones that would flip the result.
    - Re-judging single labels after seeing this result is not a fair way to pass.
 3. Score the 65 new edits (they need a GPU run and hand labels) to make the must-catch side bigger.
+
+## 9. Owner decision (2026-11-29): accept about 11% false alarms
+
+After section 8 the owner chose to accept the closest result instead of stopping. **This moves the 10% line after
+seeing the numbers, and is written down as such.** Reasons given: the 10% ceiling was the owner's own number; 8/71
+(11.3%) vs the allowed 7/71 is one sentence, within what 71 sentences can tell apart; the design already says
+occasional false alarms are acceptable when the wording is honest; a checker that catches 3 in 4 real wrong sentences
+beats no check at all.
+
+| Setting for Task 6 | Value |
+|---|---|
+| `CHECKER_NAME` | `minicheck-roberta-large` (pinned in `app/rag/check.py`) |
+| `THRESHOLD` | `0.610265` (picked on half A, section 8) |
+| `CONTEXT_MODE` | `"claim"` (the pronoun mode catches only 75/95 in B) |
+| `CHECKER_DTYPE` | float16 (drift < 0.001; 855 MB peak, about 19 ms for a 2-4 claim answer) |
+
+What the student gets: an amber "couldn't confirm" on about 1 in 9 truly supported sentences, and no warning on about
+1 in 8 wrong cited sentences (about 1 in 4 of the real ones). Known blind spots, left for later: double negation
+("not unable"), bait text in the passage, an added interpretation or link. "No warning" means "the checker found
+nothing", never "verified".
 
 ## Reproduce
 
