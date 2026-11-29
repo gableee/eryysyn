@@ -19,11 +19,11 @@ import { RootRedirect } from './RootRedirect'
 
 const cite: Citation = { n: 1, chunk_id: 'c1', document_id: 'd1', filename: 'ethics.pdf', page: 8, excerpt: 'Strict liability excerpt.' }
 const reply = (answer = 'It applies to manufacturers [1].', extra: Partial<SendResult> = {}): SendResult =>
-  ({ message_id: 'a1', answer, refused: false, search_question: 'Q?', citations: [cite], ...extra })
+  ({ message_id: 'a1', answer, refused: false, search_question: 'Q?', citations: [cite], check: null, ...extra })
 const userMsg = (id: string, content: string, search: string | null = null): ChatMessage =>
-  ({ id, role: 'user', content, refused: false, created_at: '', search_question: search, citations: [] })
+  ({ id, role: 'user', content, refused: false, created_at: '', search_question: search, citations: [], check: null })
 const answerMsg = (id: string, content: string, citations = [cite]): ChatMessage =>
-  ({ id, role: 'assistant', content, refused: false, created_at: '', search_question: null, citations })
+  ({ id, role: 'assistant', content, refused: false, created_at: '', search_question: null, citations, check: null })
 const conversation = (messages: ChatMessage[], id = 'c1'): ConversationDetail =>
   ({ id, title: 'Test chat', created_at: '', instructions: '', messages })
 

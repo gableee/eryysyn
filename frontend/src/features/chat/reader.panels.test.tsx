@@ -17,7 +17,7 @@ import { ReaderSource } from './ReaderSource'
 
 const cite: Citation = { n: 1, chunk_id: 'c1', document_id: 'd1', filename: 'ethics.pdf', page: 8, excerpt: 'A is true here. B holds too.' }
 const msg = (id: string, role: 'user' | 'assistant', content: string, citations: Citation[] = []): ChatMessage =>
-  ({ id, role, content, refused: false, created_at: '', search_question: null, citations })
+  ({ id, role, content, refused: false, created_at: '', search_question: null, citations, check: null })
 const conv = (messages: ChatMessage[]): ConversationDetail => ({ id: 'c1', title: 'T', created_at: '', instructions: '', messages })
 
 function show(ui: React.ReactNode) {

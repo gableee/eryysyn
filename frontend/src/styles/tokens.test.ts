@@ -42,6 +42,9 @@ describe.each([
     ['--on-accent', '--accent', 4.5],
     ['--accent', '--surface', 4.5],
     ['--err', '--surface', 4.5],
+    ['--warn', '--surface', 4.5],
+    ['--warn', '--warn-soft', 4.5],       // the claim checker's amber chips, "!" and line (Task 8)
+    ['--warn-soft', '--warn', 4.5],       // an open "!" / an active amber chip: the colours swap
     ['--ok', '--surface', 4.5],
     ['--line-strong', '--surface', 3],
     ['--focus', '--bg', 3],
@@ -69,6 +72,18 @@ describe('focus on the question box', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/features/chat/Chat.module.css'), 'utf8')
     const rule = css.match(/\.composer:focus-within\s*\{([^}]*)\}/)?.[1] ?? ''
     expect(rule).toMatch(/outline:\s*2px solid var\(--focus\)/)
+  })
+})
+
+describe('the claim checker\'s line under the answer', () => {
+  // Design rule: no coloured side stripe as an accent; the line gets a full 1px border and a tinted background.
+  it('has a full border and the amber tint, never a thick left or right border', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/features/chat/Chat.module.css'), 'utf8')
+    const rule = css.match(/^\.checkNote\s*\{([^}]*)\}/m)?.[1] ?? ''
+    expect(rule).toMatch(/(^|[\s;])border:\s*1px solid/)
+    expect(rule).toMatch(/background:\s*var\(--warn-soft\)/)
+    expect(rule).toMatch(/color:\s*var\(--warn\)/)
+    expect(css).not.toMatch(/border-(left|right|inline-start|inline-end)(-width)?:\s*([2-9]|\d{2,})px/)
   })
 })
 
