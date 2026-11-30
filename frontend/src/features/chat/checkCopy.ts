@@ -5,7 +5,7 @@
 const CHECK_SOURCE = 'Check the source before relying on it.'
 
 export const NOT_CHECKED = "This answer wasn't checked."
-/** The Reader's tag on a claim its passage couldn't confirm (Task 9). */
+/** The Reader's tag on a claim its passage couldn't confirm (ReaderSource.tsx). */
 export const NOT_IN_PASSAGE = 'Not in this passage'
 
 /** Screen readers only, right after underlined words: what the wavy underline means. */

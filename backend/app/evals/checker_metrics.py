@@ -1,4 +1,4 @@
-"""The rules Task 5 scores the claim checker by (pure functions, no model; scripts/measure_checker.py uses them).
+"""The rules the claim checker is measured by (pure functions, no model; scripts/measure_checker.py uses them).
 
 - A score is P(the passage supports the claim). NaN = "could not be scored" (too long for the model) and counts as
   NOT supported (strict): a catch for a must-catch case, a false alarm for a supported one.
@@ -21,7 +21,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 # The pronoun rule, the join separator and the pass rule live in app/rag/claim_rules.py (shared with the app).
-from app.rag.claim_rules import JOIN, PRONOUN_START, claim_passes, is_nan, passes, starts_with_pronoun  # noqa: F401
+from app.rag.claim_rules import claim_passes, is_nan, passes, starts_with_pronoun
 
 EPSILON = 1e-6
 

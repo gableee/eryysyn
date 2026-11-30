@@ -322,7 +322,7 @@ Principle: Understand -> Implement -> Evaluate -> Improve. Every technology must
     - [ ] M3: a list without full stops becomes one claim (6 of 482 saved answers).
     - [ ] M4: a marker inside inline code counts as a citation.
     - [ ] M5: a "checked" answer with zero claims looks the same as one whose claims all passed.
-    - [ ] M6: leftovers: stale "(Task N)" comments, the `warm_up` docstring, test-only `count_tokens`, an unused re-export.
+    - [x] M6 leftovers (2026-11-30, branch `chore/hygiene`): the claim checker's "(Task N)" comments now say what they mean (the Reader's older ones stay until I next work on the Reader); `Checker.count_tokens` removed (only tests used it since `fits()`); `checker_metrics.py` imports only what it uses, and `measure_checker.py` takes `JOIN` from `claim_rules`. The stale "Next: the build plan" line and the `warm_up` docstring were already fixed.
     - [ ] M7: the summary line counts a span the frontend skipped (unreachable today).
     - [ ] Smaller test and tooling gaps left open: HHEM parity tolerance and assert -> raise in `check.py`; T4: NOT_NAMES "Web", the private `_strip_markers` import, lexical result-file order, d2/neg grouping; T8: tip overlap and spacing; T9: a test for text-match-but-cite-excludes-n.
     - [ ] Speed: in the app the check runs 6-15x slower than offline (226 ms median vs about 19 ms), cause unknown, probably the nearly full GPU under WSL. Measure it (model call vs claim split vs lock wait).

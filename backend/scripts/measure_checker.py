@@ -1,4 +1,4 @@
-"""Task 5 of the claim checker: measure the four candidate fact-check models on our labelled cases, beside qwen.
+"""The claim checker measurement: measure the four candidate fact-check models on our labelled cases, beside qwen.
 
 Usage (from backend/, qwen pulled in Ollama; nothing from the PDFs is written, only case ids and scores):
     PYTHONPATH=. ../.venv/bin/python scripts/measure_checker.py bincheck
@@ -33,6 +33,7 @@ import httpx
 import torch
 
 from app.evals import checker_metrics as M
+from app.rag.claim_rules import JOIN
 
 BACKEND = Path(__file__).resolve().parents[1]
 REPO = BACKEND.parent
@@ -237,7 +238,7 @@ def score_run(name: str, dtype_name: str, with_qwen: bool) -> int:
         for c in answer["claims"]:
             pairs += [(p, c["text"]) for p in c["passages"]]
             if len(c["passages"]) > 1:
-                joined = M.JOIN.join(c["passages"])
+                joined = JOIN.join(c["passages"])
                 if checker.fits(joined, c["text"]):
                     pairs.append((joined, c["text"]))
         return pairs
@@ -282,7 +283,7 @@ def score_run(name: str, dtype_name: str, with_qwen: bool) -> int:
                 for p in group["passages"]:
                     t, _ = M.claim_input(case.claim, case.previous, mode, fits_for(p))
                     group_pairs.append((p, t))
-                joined_text = M.JOIN.join(group["passages"])
+                joined_text = JOIN.join(group["passages"])
                 t, _ = M.claim_input(case.claim, case.previous, mode, fits_for(joined_text))
                 if checker.fits(joined_text, t):
                     joined = (joined_text, t)
@@ -616,7 +617,7 @@ def chart_floor(runs: dict, results: list[dict], best: dict | None) -> None:
 
 # The dtype each checker should run in, from the drift and memory measured here: T5 models (HHEM, Flan-T5) lose
 # precision in float16 (Flan-T5 moved up to 0.89 on our cases), bfloat16 keeps float32's range (drift 0.03, same
-# rates) at half the memory; RoBERTa / DeBERTa moved < 0.001 in float16 in Task 3, but only on 2 short pairs (their
+# rates) at half the memory; RoBERTa / DeBERTa moved < 0.001 in float16 in the adapter check, but only on 2 short pairs (their
 # float16 drift on the 420 cases is not measured: `score minicheck-roberta-large float32 --no-qwen` would settle it).
 RECOMMENDED_DTYPE = {"hhem-2.1-open": "bfloat16", "minicheck-roberta-large": "float16",
                      "minicheck-deberta-v3-large": "float16", "minicheck-flan-t5-large": "bfloat16"}

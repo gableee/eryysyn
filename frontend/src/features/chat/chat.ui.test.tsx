@@ -57,7 +57,7 @@ describe('AnswerMessage', () => {
   })
 })
 
-describe('AnswerMessage: sentences the cited passage could not confirm (Task 8)', () => {
+describe('AnswerMessage: sentences the cited passage could not confirm', () => {
   /** Claims the way the backend sends them: code-point offsets of the words, no markers, no full stop. */
   const cp = (text: string, at: number) => [...text.slice(0, at)].length
   const claims = (text: string, specs: [words: string, cites: number[], supported: boolean][]): AnswerCheck => {

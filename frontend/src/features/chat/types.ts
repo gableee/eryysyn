@@ -9,7 +9,7 @@ export interface Citation {
 }
 
 /**
- * One cited sentence of an answer, checked against the passages it cites (Task 7). start/end are CODE-POINT
+ * One cited sentence of an answer, checked against the passages it cites (backend: services/claim_check.py). start/end are CODE-POINT
  * offsets into the message's content (Python counts that way); claimSpans.ts turns them into JS indices.
  * The span is the claim's words only: no markers, no trailing full stop.
  */

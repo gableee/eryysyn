@@ -52,7 +52,7 @@ registerStates('Chat · untrusted text stays text', () => (
 ))
 registerStates('Chat · composer', () => <Composer onSend={noop} disabled={false} />)
 
-// The claim checker (Task 8). Spans are code-point offsets, as the backend sends them.
+// The claim checker. Spans are code-point offsets, as the backend sends them.
 const span = (text: string, words: string) => {
   const at = [...text.slice(0, text.indexOf(words))].length
   return { start: at, end: at + [...words].length }

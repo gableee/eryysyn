@@ -6,7 +6,7 @@
  * punctuation or another marker. "items[1]" (code) stays text; "[9]" with no source 9 stays text.
  *
  * Every segment knows where it sits in the FULL answer text (start/end, UTF-16 indices, end exclusive), so the
- * claim checker's spans (Task 8) can be laid over the pieces: text.slice(seg.start, seg.end) is the segment.
+ * claim checker's spans (claimSpans.ts) can be laid over the pieces: text.slice(seg.start, seg.end) is the segment.
  */
 export type Segment =
   | { kind: 'text'; text: string; start: number; end: number }

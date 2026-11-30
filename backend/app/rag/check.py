@@ -81,10 +81,6 @@ class Checker(Protocol):
         included) is at most max_tokens, i.e. whether score() will score it."""
         ...
 
-    def count_tokens(self, text: str) -> int:
-        """Tokens in text by this checker's own tokenizer, without special tokens."""
-        ...
-
 
 # Measured 2026-11-28 on the HHEM README pairs: fp32 gives the published scores exactly,
 # fp16 drifts up to 0.19 (0.834 instead of 0.647; T5 is known to lose precision in fp16).
@@ -152,9 +148,6 @@ class _Adapter:
 
     def __init__(self, spec: CheckerSpec):
         self.spec = spec
-
-    def count_tokens(self, text: str) -> int:
-        return len(_load_tokenizer(self.spec.name).encode(text, add_special_tokens=False))
 
     def fits(self, passage: str, claim: str) -> bool:
         tokenizer = _load_tokenizer(self.spec.name)
