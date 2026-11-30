@@ -199,7 +199,7 @@ def test_a_claim_that_does_not_fit_the_answer_gives_failed_not_an_error(use, mon
     with caplog.at_level(logging.WARNING):
         result = check_answer("Gas burns [1].", {1: "P1"})
     assert result.state == "failed" and result.claims == []
-    assert "ValueError" in caplog.text and "Gas burns" not in caplog.text
+    assert "BadClaims" in caplog.text and "Gas burns" not in caplog.text   # a ValueError subclass: this answer only
 
 
 def test_warm_up_never_raises(monkeypatch, caplog):
@@ -217,3 +217,90 @@ def test_real_model_tells_support_from_no_support():
                           {1: "Paris is the capital and largest city of France."})
     assert result.state == "checked"
     assert [c.supported for c in result.claims] == [True, False]
+
+
+# --- A failing model is not retried on every answer (M2) ----------------------------------------------
+# load_checker is lru_cached, but lru_cache does not remember exceptions: before this, a model that failed to
+# load was loaded again by EVERY answer, inside the lock, so answers queued behind each other's slow failure.
+
+class Clock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    c = Clock()
+    monkeypatch.setattr(claim_check, "_now", c)
+    return c
+
+
+def test_after_a_model_failure_the_checker_pauses_instead_of_retrying(monkeypatch, clock, caplog):
+    loads = []
+
+    def broken(name):
+        loads.append(name)
+        raise OSError("no network")
+
+    monkeypatch.setattr(claim_check, "load_checker", broken)
+    with caplog.at_level(logging.DEBUG):
+        assert check_answer("Gas burns [1].", {1: "P1"}).state == "failed"
+        clock.now += claim_check.FAILURE_PAUSE_SECONDS - 1
+        assert check_answer("Gas burns [1].", {1: "P1"}).state == "failed"
+    assert len(loads) == 1                              # the second answer did not try again
+    assert caplog.text.count("OSError") == 1            # one warning, not one per answer
+
+
+def test_after_the_pause_it_tries_once_more_and_recovers(use, monkeypatch, clock):
+    def broken(name):
+        raise OSError("no network")
+
+    monkeypatch.setattr(claim_check, "load_checker", broken)
+    assert check_answer("Gas burns [1].", {1: "P1"}).state == "failed"
+
+    clock.now += claim_check.FAILURE_PAUSE_SECONDS + 1
+    use(FakeChecker({("P1", "Gas burns."): 0.9}))       # the model works again
+    assert check_answer("Gas burns [1].", {1: "P1"}).state == "checked"
+    assert check_answer("Gas burns [1].", {1: "P1"}).state == "checked"
+
+
+def test_a_bad_claim_fails_only_that_answer(use, monkeypatch, clock):
+    use(FakeChecker({("P1", "Gas burns."): 0.9}))
+    bad = [Claim(k=0, start=5, end=99, text="Gas burns.", cites=(1,))]   # span past the end of the answer
+    monkeypatch.setattr(claim_check, "answer_claims", lambda answer: bad)
+    assert check_answer("Gas burns [1].", {1: "P1"}).state == "failed"
+
+    monkeypatch.undo()                                  # the real claim split again
+    use(FakeChecker({("P1", "Gas burns."): 0.9}))
+    monkeypatch.setattr(claim_check, "_now", clock)
+    assert check_answer("Gas burns [1].", {1: "P1"}).state == "checked"   # not paused
+
+
+def test_a_failed_warm_up_also_pauses_the_checker(monkeypatch, clock):
+    loads = []
+
+    def broken(name):
+        loads.append(name)
+        raise OSError("no network")
+
+    monkeypatch.setattr(claim_check, "load_checker", broken)
+    claim_check.warm_up()
+    assert check_answer("Gas burns [1].", {1: "P1"}).state == "failed"
+    assert len(loads) == 1
+
+
+def test_a_busy_checker_gives_not_checked_instead_of_waiting_forever(use, monkeypatch, caplog):
+    use(FakeChecker({("P1", "Gas burns."): 0.9}))
+    monkeypatch.setattr(claim_check, "LOCK_WAIT_SECONDS", 0.05)
+    claim_check._lock.acquire()                         # e.g. the model is still loading in another thread
+    try:
+        with caplog.at_level(logging.DEBUG):
+            result = check_answer("Gas burns [1].", {1: "P1"})
+    finally:
+        claim_check._lock.release()
+    assert result.state == "failed"
+    assert "busy" in caplog.text
+    assert check_answer("Gas burns [1].", {1: "P1"}).state == "checked"   # being busy does not pause it
