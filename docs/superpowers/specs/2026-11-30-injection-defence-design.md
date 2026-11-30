@@ -117,6 +117,7 @@ A study tool that a document can steer gives the student wrong answers that look
 - **What stays the same**: `_neutralize` and the `<passage>` tags; stored excerpts are the original, unmarked text
   (so the Reader, the citation excerpts and the claim checker are unchanged).
 - **Logs** never contain chunk text; the detector logs counts and scores only.
+- **Images carry no text today** (no OCR): infographics, scans, photos of notes give 0 characters, so text hidden in them never reaches qwen. If OCR is added later, OCR text is document text too: it must be datamarked and scanned like any other (owner note, 2026-11-30).
 
 ## The measurement (decides marker, detector and thresholds)
 
