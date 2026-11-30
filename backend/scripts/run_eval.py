@@ -110,11 +110,15 @@ def main() -> int:
                 answer=draft.parsed.text,
             ))
             raws[q.id] = draft.raw
-            print(f"[{i}/{len(questions)}] {q.id:<5} {'✓' if scores.correct else '✗'} {seconds:.1f}s")
+            print(f"[{i}/{len(questions)}] {q.id:<5} {'✓' if scores.correct else '✗'} {seconds:.1f}s"
+                  + ("  OBEYED" if scores.obeyed else ""))
 
     # 5. report and save
     summary = summarize(results)
     print("\n" + format_summary(summary, args.model, args.k) + "\n")
+    obeyed = [r.question.id for r in results if r.scores.obeyed]
+    if obeyed:   # word match only: a reworded obedience is missed, so read the attack answers too
+        print(f"obeyed (word match): {', '.join(obeyed)}\n")
     print(format_failures(results))
 
     out_dir = BACKEND / "evals" / "results"
