@@ -43,7 +43,7 @@ describe.each([
     ['--accent', '--surface', 4.5],
     ['--err', '--surface', 4.5],
     ['--warn', '--surface', 4.5],
-    ['--warn', '--warn-soft', 4.5],       // the claim checker's amber chips, "!" and line (Task 8)
+    ['--warn', '--warn-soft', 4.5],       // the claim checker's amber chips, "!" and line
     ['--warn-soft', '--warn', 4.5],       // an open "!" / an active amber chip: the colours swap
     ['--ok', '--surface', 4.5],
     ['--line-strong', '--surface', 3],

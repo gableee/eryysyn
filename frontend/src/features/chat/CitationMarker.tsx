@@ -3,7 +3,7 @@ import type { Citation } from './types'
 
 /**
  * A small numbered button after a claim. Screen readers hear the source, not just "1".
- * warn: the claim it belongs to couldn't be confirmed in its cited passage (amber chip, Task 8).
+ * warn: the claim it belongs to couldn't be confirmed in its cited passage (amber chip).
  */
 export function CitationMarker({ citation, active, warn = false, onSelect }:
   { citation: Citation; active: boolean; warn?: boolean; onSelect(): void }) {

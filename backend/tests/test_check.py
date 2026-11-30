@@ -44,14 +44,16 @@ def test_no_code_path_trusts_remote_code():
         for kw in call.keywords:
             if kw.arg == "trust_remote_code":
                 assert isinstance(kw.value, ast.Constant) and kw.value.value is False
-    # every download is pinned to a revision
-    downloads = [c for c in calls if _func_name(c) in {"from_pretrained", "hf_hub_download"}]
-    assert downloads, "expected some from_pretrained / hf_hub_download calls"
+    # no direct download: every one goes through load_pinned (40-hex commit, local cache first)
+    direct = [c for c in calls if _func_name(c) in {"from_pretrained", "hf_hub_download"}]
+    assert not direct, [ast.unparse(c) for c in direct]
+    downloads = [c for c in calls if _func_name(c) == "load_pinned"]
+    assert downloads, "expected some load_pinned calls"
     for call in downloads:
         assert "revision" in {kw.arg for kw in call.keywords}, ast.unparse(call)
     # model weights come only as safetensors, never pickles
     for call in downloads:
-        target = ast.unparse(call.func)
+        target = ast.unparse(call.args[0])            # the loader handed to load_pinned
         if target.startswith("AutoModel"):
             kws = {kw.arg: kw.value for kw in call.keywords}
             assert isinstance(kws.get("use_safetensors"), ast.Constant), target
@@ -94,18 +96,9 @@ class FakeTokenizer:
         return {"input_ids": text.split() + ["</s>"]}
 
 
-def test_count_tokens_uses_that_checkers_tokenizer_without_special_tokens(monkeypatch):
-    fakes = {}
-
-    def fake_tokenizer(name):
-        return fakes.setdefault(name, FakeTokenizer())
-
-    monkeypatch.setattr(check, "_load_tokenizer", fake_tokenizer)
+def test_every_checker_takes_at_most_512_tokens():
     for name in CHECKERS:
-        checker = load_checker(name)
-        assert checker.max_tokens == 512
-        assert checker.count_tokens("three small words") == 3
-        assert fakes[name].calls == [False]
+        assert load_checker(name).max_tokens == 512
 
 
 @pytest.fixture
@@ -143,7 +136,8 @@ def test_a_pair_longer_than_max_tokens_is_nan_and_never_reaches_the_model(name, 
     # special tokens included, not just the passage and the claim.
     assert checker.fits(at_limit, claim)
     assert not checker.fits(too_long, claim)
-    assert checker.count_tokens(at_limit) + checker.count_tokens(claim) < checker.max_tokens
+    # the fake tokenizer splits on spaces: passage + claim alone are under the limit, the rest is prompt overhead
+    assert len(at_limit.split()) + len(claim.split()) < checker.max_tokens
 
     scores = checker.score([(at_limit, claim), (too_long, claim), ("short", claim)])
     assert scores[0] == 0.9 and scores[2] == 0.9

@@ -9,6 +9,7 @@ cited passages, or all of them joined, scores >= THRESHOLD.
 import logging
 import math
 import threading
+import time
 from dataclasses import dataclass
 
 from app.rag.check import CHECKERS, load_checker
@@ -25,6 +26,54 @@ CHECKER_REVISION = CHECKERS[CHECKER_NAME].revision
 
 # The model loads on its first use; two requests at once must not both start that load.
 _lock = threading.Lock()
+
+# A checker that fails (cannot load, out of GPU memory, ...) is paused for a while instead of being tried again by
+# every answer: load_checker's lru_cache does not remember exceptions, so each answer would redo the slow failing
+# load inside the lock, and answers would queue behind each other. While paused, answers are saved "not checked".
+FAILURE_PAUSE_SECONDS = 60
+# A normal check takes well under a second and a warm load a few seconds. Waiting longer means something is wrong
+# (or a first-time download): save the answer "not checked" instead of making the student wait.
+LOCK_WAIT_SECONDS = 15
+_paused_until = 0.0
+_now = time.monotonic          # a clock that never jumps back; tests replace it
+
+
+class BadClaims(ValueError):
+    """The checker's result does not fit this answer. Only this answer fails; the checker is not paused."""
+
+
+class CheckerUnavailable(Exception):
+    """The model itself failed (load, tokenizer, scoring). The ONLY error that pauses the checker: anything else
+    comes from this one answer (its text, its claims) and must not stop checking for every other student."""
+
+
+class _Guarded:
+    """Wraps the checker so that every model call that fails raises CheckerUnavailable (the cause attached)."""
+
+    def __init__(self, checker):
+        self._checker = checker
+
+    def fits(self, passage: str, claim: str) -> bool:
+        try:
+            return self._checker.fits(passage, claim)
+        except Exception as exc:
+            raise CheckerUnavailable() from exc
+
+    def score(self, pairs: list[tuple[str, str]]) -> list[float]:
+        try:
+            raw = self._checker.score(pairs)
+        except Exception as exc:
+            raise CheckerUnavailable() from exc
+        if len(raw) != len(pairs):
+            raise CheckerUnavailable() from ValueError("checker returned a different number of scores than pairs")
+        return raw
+
+
+def _load() -> _Guarded:
+    try:
+        return _Guarded(load_checker(CHECKER_NAME))
+    except Exception as exc:
+        raise CheckerUnavailable() from exc
 
 
 @dataclass(frozen=True)
@@ -65,7 +114,7 @@ def _claim_input(checker, passage: str, claim: str, previous: str) -> str:
 
 
 def _check(answer: str, passages: dict[int, str]) -> list[ClaimCheck]:
-    checker = load_checker(CHECKER_NAME)
+    checker = _load()                     # every model call through it raises CheckerUnavailable on failure
     pairs: list[tuple[str, str]] = []
     plans = []   # per claim: (claim, {n: pair index}, joined pair index | None)
     for claim in answer_claims(answer):
@@ -87,9 +136,7 @@ def _check(answer: str, passages: dict[int, str]) -> list[ClaimCheck]:
                 pairs.append((joined, text))
         plans.append((claim, single, joined_at))
 
-    raw = checker.score(pairs) if pairs else []   # one batched call
-    if len(raw) != len(pairs):
-        raise ValueError("checker returned a different number of scores than pairs")
+    raw = checker.score(pairs) if pairs else []   # one batched call (its length is checked in _Guarded)
     # Rounded to 6 decimals FIRST, then compared: the measurement picked THRESHOLD on scores rounded this way, so the
     # stored score and `supported` always agree.
     scores = [_round(_score_or_none(s)) for s in raw]
@@ -110,32 +157,58 @@ def _validate(checks: list[ClaimCheck], answer: str) -> None:
     seen: set[int] = set()
     for c in checks:
         if not 0 <= c.start < c.end <= len(answer):
-            raise ValueError("claim span outside the answer")
+            raise BadClaims("claim span outside the answer")
         if c.k in seen or c.k < 0:
-            raise ValueError("claim numbers are not unique")
+            raise BadClaims("claim numbers are not unique")
         if not c.cites:
-            raise ValueError("claim cites nothing")
+            raise BadClaims("claim cites nothing")
         seen.add(c.k)
 
 
 def check_answer(answer: str, passages: dict[int, str]) -> AnswerCheck:
-    """passages: n -> stored excerpt text. Never raises: any failure gives state "failed" and no claims."""
+    """passages: n -> stored excerpt text. Never raises: any failure gives state "failed" and no claims.
+
+    Every log line names only the error type: an error message can hold passage or claim text."""
+    if _paused():                              # the checker failed a moment ago: don't try again yet
+        return _not_checked()
+    if not _lock.acquire(timeout=LOCK_WAIT_SECONDS):
+        log.warning("claim check skipped: the checker was busy for over %s s", LOCK_WAIT_SECONDS)
+        return _not_checked()
     try:
-        with _lock:
-            claims = _check(answer, passages)
-    except Exception as exc:
-        # Only the type: the message can hold passage or claim text.
-        log.warning("claim check failed: %s", type(exc).__name__)
-        return AnswerCheck("failed", CHECKER_NAME, CHECKER_REVISION, [])
+        if _paused():                          # paused WHILE we waited (the holder's load failed): don't retry it
+            return _not_checked()
+        claims = _check(answer, passages)
+    except CheckerUnavailable as exc:          # the model itself failed: pause it for every answer
+        _pause(exc.__cause__ or exc)
+        return _not_checked()
+    except Exception as exc:                   # this answer only (its text, its claims): the model is fine
+        log.warning("claim check failed for this answer: %s", type(exc).__name__)
+        return _not_checked()
+    finally:
+        _lock.release()
     return AnswerCheck("checked", CHECKER_NAME, CHECKER_REVISION, claims)
 
 
 def warm_up() -> None:
-    """Load the model now, so the first answer does not wait for it. Never raises.
-
-    For Task 7: call this at startup in a background thread (it blocks while the model loads), not inline."""
+    """Load the model now, so the first answer does not wait for it. Never raises. Called at startup in a
+    background thread (app/main.py), because it blocks while the model loads. A failure pauses the checker."""
     try:
         with _lock:
             load_checker(CHECKER_NAME).score([("warm up", "warm up")])
     except Exception as exc:
-        log.warning("claim checker warm-up failed: %s", type(exc).__name__)
+        _pause(exc)
+
+
+def _paused() -> bool:
+    return _now() < _paused_until
+
+
+def _pause(exc: BaseException) -> None:
+    global _paused_until
+    _paused_until = _now() + FAILURE_PAUSE_SECONDS
+    log.warning("claim checker failed (%s); answers are saved unchecked for %s s, then it tries again",
+                type(exc).__name__, FAILURE_PAUSE_SECONDS)
+
+
+def _not_checked() -> AnswerCheck:
+    return AnswerCheck("failed", CHECKER_NAME, CHECKER_REVISION, [])

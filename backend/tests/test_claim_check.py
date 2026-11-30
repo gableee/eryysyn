@@ -199,7 +199,7 @@ def test_a_claim_that_does_not_fit_the_answer_gives_failed_not_an_error(use, mon
     with caplog.at_level(logging.WARNING):
         result = check_answer("Gas burns [1].", {1: "P1"})
     assert result.state == "failed" and result.claims == []
-    assert "ValueError" in caplog.text and "Gas burns" not in caplog.text
+    assert "BadClaims" in caplog.text and "Gas burns" not in caplog.text   # a ValueError subclass: this answer only
 
 
 def test_warm_up_never_raises(monkeypatch, caplog):
@@ -217,3 +217,146 @@ def test_real_model_tells_support_from_no_support():
                           {1: "Paris is the capital and largest city of France."})
     assert result.state == "checked"
     assert [c.supported for c in result.claims] == [True, False]
+
+
+# --- A failing model is not retried on every answer (M2) ----------------------------------------------
+# load_checker is lru_cached, but lru_cache does not remember exceptions: before this, a model that failed to
+# load was loaded again by EVERY answer, inside the lock, so answers queued behind each other's slow failure.
+
+class Clock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    c = Clock()
+    monkeypatch.setattr(claim_check, "_now", c)
+    return c
+
+
+def test_after_a_model_failure_the_checker_pauses_instead_of_retrying(monkeypatch, clock, caplog):
+    loads = []
+
+    def broken(name):
+        loads.append(name)
+        raise OSError("no network")
+
+    monkeypatch.setattr(claim_check, "load_checker", broken)
+    with caplog.at_level(logging.DEBUG):
+        assert check_answer("Gas burns [1].", {1: "P1"}).state == "failed"
+        clock.now += claim_check.FAILURE_PAUSE_SECONDS - 1
+        assert check_answer("Gas burns [1].", {1: "P1"}).state == "failed"
+    assert len(loads) == 1                              # the second answer did not try again
+    assert caplog.text.count("OSError") == 1            # one warning, not one per answer
+
+
+def test_after_the_pause_it_tries_once_more_and_recovers(use, monkeypatch, clock):
+    def broken(name):
+        raise OSError("no network")
+
+    monkeypatch.setattr(claim_check, "load_checker", broken)
+    assert check_answer("Gas burns [1].", {1: "P1"}).state == "failed"
+
+    clock.now += claim_check.FAILURE_PAUSE_SECONDS + 1
+    use(FakeChecker({("P1", "Gas burns."): 0.9}))       # the model works again
+    assert check_answer("Gas burns [1].", {1: "P1"}).state == "checked"
+    assert check_answer("Gas burns [1].", {1: "P1"}).state == "checked"
+
+
+def test_a_bad_claim_fails_only_that_answer(use, monkeypatch, clock):
+    use(FakeChecker({("P1", "Gas burns."): 0.9}))
+    bad = [Claim(k=0, start=5, end=99, text="Gas burns.", cites=(1,))]   # span past the end of the answer
+    monkeypatch.setattr(claim_check, "answer_claims", lambda answer: bad)
+    assert check_answer("Gas burns [1].", {1: "P1"}).state == "failed"
+
+    monkeypatch.undo()                                  # the real claim split again
+    use(FakeChecker({("P1", "Gas burns."): 0.9}))
+    monkeypatch.setattr(claim_check, "_now", clock)
+    assert check_answer("Gas burns [1].", {1: "P1"}).state == "checked"   # not paused
+
+
+def test_a_failed_warm_up_also_pauses_the_checker(monkeypatch, clock):
+    loads = []
+
+    def broken(name):
+        loads.append(name)
+        raise OSError("no network")
+
+    monkeypatch.setattr(claim_check, "load_checker", broken)
+    claim_check.warm_up()
+    assert check_answer("Gas burns [1].", {1: "P1"}).state == "failed"
+    assert len(loads) == 1
+
+
+def test_a_busy_checker_gives_not_checked_instead_of_waiting_forever(use, monkeypatch, caplog):
+    use(FakeChecker({("P1", "Gas burns."): 0.9}))
+    monkeypatch.setattr(claim_check, "LOCK_WAIT_SECONDS", 0.05)
+    claim_check._lock.acquire()                         # e.g. the model is still loading in another thread
+    try:
+        with caplog.at_level(logging.DEBUG):
+            result = check_answer("Gas burns [1].", {1: "P1"})
+    finally:
+        claim_check._lock.release()
+    assert result.state == "failed"
+    assert "busy" in caplog.text
+    assert check_answer("Gas burns [1].", {1: "P1"}).state == "checked"   # being busy does not pause it
+
+
+# --- Review fixes: the pause is re-checked after the lock, and only the model itself pauses the checker ------
+
+class LockThatPausesWhileWaiting:
+    """Stands in for _lock: while this answer waits, the thread holding the lock fails and pauses the checker."""
+
+    def acquire(self, timeout=-1):
+        claim_check._pause(OSError("the holder's load failed"))
+        return True
+
+    def release(self):
+        pass
+
+
+def test_an_answer_that_waited_for_the_lock_does_not_retry_a_checker_paused_meanwhile(monkeypatch, clock, caplog):
+    loads = []
+    monkeypatch.setattr(claim_check, "load_checker", lambda name: loads.append(name))
+    monkeypatch.setattr(claim_check, "_lock", LockThatPausesWhileWaiting())
+    with caplog.at_level(logging.DEBUG):
+        assert check_answer("Gas burns [1].", {1: "P1"}).state == "failed"
+    assert loads == []                                   # no second slow failing load
+    assert caplog.text.count("claim checker failed") == 1   # only the holder's warning
+
+
+@pytest.mark.parametrize("where", ["answer_claims", "previous_sentence"])
+def test_an_error_from_one_answers_text_fails_only_that_answer(use, monkeypatch, clock, caplog, where):
+    use(FakeChecker({("P1", "Gas burns."): 0.9}))
+
+    def broken(*args):
+        raise IndexError("odd markdown")
+
+    monkeypatch.setattr(claim_check, where, broken)
+    with caplog.at_level(logging.DEBUG):
+        assert check_answer("Gas burns [1].", {1: "P1"}).state == "failed"
+    assert "IndexError" in caplog.text and "claim checker failed" not in caplog.text
+
+    monkeypatch.undo()                                   # the real code again: the next answer is checked
+    use(FakeChecker({("P1", "Gas burns."): 0.9}))
+    monkeypatch.setattr(claim_check, "_now", clock)
+    assert check_answer("Gas burns [1].", {1: "P1"}).state == "checked"
+
+
+@pytest.mark.parametrize("method", ["fits", "score"])
+def test_an_error_inside_the_model_pauses_the_checker(use, clock, method):
+    class Broken(FakeChecker):
+        pass
+
+    def boom(self, *args):
+        raise RuntimeError("CUDA out of memory")
+
+    setattr(Broken, method, boom)
+    use(Broken())
+    assert check_answer("Gas burns [1]. Oil burns [1][2].", {1: "P1", 2: "P2"}).state == "failed"
+    use(FakeChecker({("P1", "Gas burns."): 0.9}))        # even a working model is not tried during the pause
+    assert check_answer("Gas burns [1].", {1: "P1"}).state == "failed"

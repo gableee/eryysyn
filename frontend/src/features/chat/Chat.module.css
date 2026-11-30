@@ -24,7 +24,7 @@
 .markerActive { background: var(--accent); color: var(--on-accent); }
 @media (max-width: 599px) { .marker { min-width: 28px; height: 28px; border-radius: 14px; } }
 
-/* ---- the claim checker (Task 8): amber means "check this", not an error ---- */
+/* ---- the claim checker: amber means "check this", not an error ---- */
 /* a sentence its cited passage couldn't confirm; pre-wrap again because it can sit inside a no-wrap .glue */
 .unconfirmed {
   white-space: pre-wrap;

@@ -82,3 +82,50 @@ def test_missing_or_empty_reply_raises_llm_error(monkeypatch, body):
 def test_llm_unavailable_is_still_an_llm_error():
     # Callers that only know LLMError (the API's 502) keep working.
     assert issubclass(LLMUnavailable, LLMError)
+
+
+# --- The log never holds reply text (M5) --------------------------------------------------------
+# A reply body can contain my study text or the student's question (a proxy echoing the request,
+# a half-written answer). Logs go to places with weaker protection than the database, so the client
+# logs only the shape of a bad reply: status, content type, length.
+
+SECRET = "STUDY-TEXT-7f3a: the patient's chart says"
+
+
+@pytest.mark.parametrize("response", [
+    raw_reply(200, f"<html>{SECRET}</html>"),       # 200, not JSON
+    raw_reply(200, f'["{SECRET}"]'),                # 200, JSON but not an object
+    raw_reply(500, f"<html>{SECRET}</html>"),       # error status, non-JSON body
+    raw_reply(502, f'["{SECRET}"]'),                # error status, JSON list
+    raw_reply(500, f'{{"detail": "{SECRET}"}}'),    # error status, JSON object without "error"
+])
+def test_a_bad_reply_never_puts_its_text_in_the_log_or_the_error(monkeypatch, caplog, response):
+    monkeypatch.setattr(client.httpx, "post", lambda url, json, timeout: response)
+    with caplog.at_level("DEBUG", logger="app.llm.client"):
+        with pytest.raises(LLMError) as raised:
+            generate("s", "u")
+    assert "STUDY-TEXT" not in caplog.text
+    assert "STUDY-TEXT" not in str(raised.value)
+    assert str(response.status_code) in caplog.text          # the shape is still logged
+    assert f"{len(response.content)} bytes" in caplog.text
+
+
+def test_ollamas_own_short_error_message_is_kept(monkeypatch, caplog):
+    # {"error": "..."} is written by Ollama itself ("model not found"), not by the model: useful, keep it.
+    monkeypatch.setattr(client.httpx, "post",
+                        lambda url, json, timeout: reply(404, {"error": "model 'x' not found"}))
+    with caplog.at_level("DEBUG", logger="app.llm.client"):
+        with pytest.raises(LLMError, match="not found"):
+            generate("s", "u")
+    assert "model 'x' not found" in caplog.text
+
+
+def test_ollamas_error_message_is_cut_short(monkeypatch, caplog):
+    long_error = "model failed: " + "x" * 500
+    monkeypatch.setattr(client.httpx, "post",
+                        lambda url, json, timeout: reply(500, {"error": long_error}))
+    with caplog.at_level("DEBUG", logger="app.llm.client"):
+        with pytest.raises(LLMError) as raised:
+            generate("s", "u")
+    assert "x" * 201 not in caplog.text
+    assert "x" * 201 not in str(raised.value)

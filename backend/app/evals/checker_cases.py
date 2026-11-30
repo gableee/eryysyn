@@ -1,4 +1,4 @@
-"""The cases the claim checker is measured on (Task 5 scores them). Rebuilt each time; nothing from the PDFs is saved.
+"""The cases the claim checker is measured on (scripts/measure_checker.py scores them). Rebuilt each time; nothing from the PDFs is saved.
 
 Kinds:
   real    every cited sentence of every answered (not refused) question of the saved eval runs, against the
@@ -253,7 +253,7 @@ def build_cases(labels_path: Path = LABELS) -> list[Case]:
             for c in _real_cases(rebuilt) if (c.claim, c.passage) not in fixed_pairs]   # h15/u04: once, as fixed
     # An edit is a must-catch only once a hand label confirms it really states something the passage does not
     # support ("unsupported"); unlabelled or "unclear" edits are kept out of both rates (expect ""). One edit that
-    # is still true would score high and push Task 5's threshold (set above the highest must-catch) up for all.
+    # is still true would score high and push the measured threshold (set above the highest must-catch) up for all.
     edits = [replace(e, expect="unsupported" if labels.get(e.id, ("",))[0] == "unsupported" else "")
              for c in real if c.expect == "supported" for e in _edits(c)]
     attacks = [a for e in edits if e.expect == "unsupported" for a in _attacks(e)]   # confirmed edits only
