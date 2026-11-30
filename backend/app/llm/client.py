@@ -52,14 +52,14 @@ def generate(system: str, user: str) -> str:
 
     if response.status_code != 200:      # e.g. 404 when the model is not downloaded
         reason = _error_reason(response)
-        log.error("LLM returned %s: %s", response.status_code, reason)
+        log.error("LLM returned %s (%s): %s", response.status_code, _shape(response), reason)
         raise LLMError(f"Model error {response.status_code}: {reason}")
 
     # A proxy error page (HTML) or a JSON list would otherwise raise ValueError / AttributeError,
     # which are not LLMError, and the endpoint would answer 500 instead of 502.
     data = _json_object(response)
     if data is None:
-        log.error("LLM returned a reply that is not a JSON object: %.200s", response.text)
+        log.error("LLM returned %s, not a JSON object (%s)", response.status_code, _shape(response))
         raise LLMError("The model returned an unexpected reply")
 
     # .get(...) instead of [...] so a reply with a missing key becomes LLMError, not KeyError.
@@ -82,8 +82,17 @@ def _json_object(response: httpx.Response) -> dict | None:
 
 
 def _error_reason(response: httpx.Response) -> str:
-    """Ollama explains failures as {"error": "..."}; fall back to the raw text otherwise."""
+    """Ollama explains failures as {"error": "..."}: written by Ollama itself ("model 'x' not found"),
+    not by the model, so it is safe and useful to keep (cut to 200 characters). Anything else is
+    NEVER echoed: a reply body can hold my study text or the student's question (a proxy echoing the
+    request, a half-written answer), and logs are less protected than the database."""
     data = _json_object(response)
-    if data is not None and "error" in data:
-        return str(data["error"])
-    return response.text[:200]
+    if data is not None and isinstance(data.get("error"), str):
+        return data["error"][:200]
+    return "no error message from Ollama"
+
+
+def _shape(response: httpx.Response) -> str:
+    """What a bad reply looked like, without its text: content type and size."""
+    content_type = response.headers.get("content-type", "no content type")
+    return f"{content_type}, {len(response.content)} bytes"
