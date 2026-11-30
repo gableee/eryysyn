@@ -212,3 +212,12 @@ def test_halves_hold_out_whole_questions(cases):
         halves.setdefault(cc.group_of(c.id), set()).add(c.half)
     assert all(len(h) == 1 for h in halves.values())               # no question has cases in both halves
 
+
+def test_a_later_eval_run_does_not_change_the_cases(tmp_path, monkeypatch):
+    # 2026-11-30: the injection baseline saved new runs in evals/results; the glob picked them up and the
+    # label sample changed. The cases come from the frozen runs only.
+    from app.evals import checker_cases
+    for stem in (*checker_cases.CASE_RUNS, "2026-11-30_175507_qwen3.5-9b"):
+        (tmp_path / f"{stem}.json").write_text("{}")
+    monkeypatch.setattr(checker_cases, "RESULTS", tmp_path)
+    assert [f.stem for f in checker_cases.result_files()] == list(checker_cases.CASE_RUNS)
