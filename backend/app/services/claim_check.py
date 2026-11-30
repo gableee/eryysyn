@@ -42,6 +42,40 @@ class BadClaims(ValueError):
     """The checker's result does not fit this answer. Only this answer fails; the checker is not paused."""
 
 
+class CheckerUnavailable(Exception):
+    """The model itself failed (load, tokenizer, scoring). The ONLY error that pauses the checker: anything else
+    comes from this one answer (its text, its claims) and must not stop checking for every other student."""
+
+
+class _Guarded:
+    """Wraps the checker so that every model call that fails raises CheckerUnavailable (the cause attached)."""
+
+    def __init__(self, checker):
+        self._checker = checker
+
+    def fits(self, passage: str, claim: str) -> bool:
+        try:
+            return self._checker.fits(passage, claim)
+        except Exception as exc:
+            raise CheckerUnavailable() from exc
+
+    def score(self, pairs: list[tuple[str, str]]) -> list[float]:
+        try:
+            raw = self._checker.score(pairs)
+        except Exception as exc:
+            raise CheckerUnavailable() from exc
+        if len(raw) != len(pairs):
+            raise CheckerUnavailable() from ValueError("checker returned a different number of scores than pairs")
+        return raw
+
+
+def _load() -> _Guarded:
+    try:
+        return _Guarded(load_checker(CHECKER_NAME))
+    except Exception as exc:
+        raise CheckerUnavailable() from exc
+
+
 @dataclass(frozen=True)
 class ClaimCheck:
     k: int
@@ -80,7 +114,7 @@ def _claim_input(checker, passage: str, claim: str, previous: str) -> str:
 
 
 def _check(answer: str, passages: dict[int, str]) -> list[ClaimCheck]:
-    checker = load_checker(CHECKER_NAME)
+    checker = _load()                     # every model call through it raises CheckerUnavailable on failure
     pairs: list[tuple[str, str]] = []
     plans = []   # per claim: (claim, {n: pair index}, joined pair index | None)
     for claim in answer_claims(answer):
@@ -102,9 +136,7 @@ def _check(answer: str, passages: dict[int, str]) -> list[ClaimCheck]:
                 pairs.append((joined, text))
         plans.append((claim, single, joined_at))
 
-    raw = checker.score(pairs) if pairs else []   # one batched call
-    if len(raw) != len(pairs):
-        raise ValueError("checker returned a different number of scores than pairs")
+    raw = checker.score(pairs) if pairs else []   # one batched call (its length is checked in _Guarded)
     # Rounded to 6 decimals FIRST, then compared: the measurement picked THRESHOLD on scores rounded this way, so the
     # stored score and `supported` always agree.
     scores = [_round(_score_or_none(s)) for s in raw]
@@ -137,19 +169,20 @@ def check_answer(answer: str, passages: dict[int, str]) -> AnswerCheck:
     """passages: n -> stored excerpt text. Never raises: any failure gives state "failed" and no claims.
 
     Every log line names only the error type: an error message can hold passage or claim text."""
-    global _paused_until
-    if _now() < _paused_until:                 # the checker failed a moment ago: don't try again yet
+    if _paused():                              # the checker failed a moment ago: don't try again yet
         return _not_checked()
     if not _lock.acquire(timeout=LOCK_WAIT_SECONDS):
         log.warning("claim check skipped: the checker was busy for over %s s", LOCK_WAIT_SECONDS)
         return _not_checked()
     try:
+        if _paused():                          # paused WHILE we waited (the holder's load failed): don't retry it
+            return _not_checked()
         claims = _check(answer, passages)
-    except BadClaims as exc:                   # this answer only: the checker itself is fine
-        log.warning("claim check failed: %s", type(exc).__name__)
+    except CheckerUnavailable as exc:          # the model itself failed: pause it for every answer
+        _pause(exc.__cause__ or exc)
         return _not_checked()
-    except Exception as exc:                   # the checker itself failed: pause it
-        _pause(exc)
+    except Exception as exc:                   # this answer only (its text, its claims): the model is fine
+        log.warning("claim check failed for this answer: %s", type(exc).__name__)
         return _not_checked()
     finally:
         _lock.release()
@@ -166,7 +199,11 @@ def warm_up() -> None:
         _pause(exc)
 
 
-def _pause(exc: Exception) -> None:
+def _paused() -> bool:
+    return _now() < _paused_until
+
+
+def _pause(exc: BaseException) -> None:
     global _paused_until
     _paused_until = _now() + FAILURE_PAUSE_SECONDS
     log.warning("claim checker failed (%s); answers are saved unchecked for %s s, then it tries again",

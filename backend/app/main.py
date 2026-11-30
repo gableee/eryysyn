@@ -14,7 +14,8 @@ async def lifespan(app: FastAPI):
     # Load the fact-check model now, so the first answer does not pay for it (seconds).
     # In a thread: startup does not wait, and the app serves requests while the model loads.
     # daemon=True: a load still running never keeps the server from stopping.
-    # warm_up never raises; if it fails, the first answer loads the model (or is saved as "failed").
+    # warm_up never raises. If it fails, the checker is paused (claim_check.FAILURE_PAUSE_SECONDS): answers in that
+    # time are saved "not checked" without a load attempt, then the next answer tries the load once more.
     if settings.claim_check_warm_up:
         threading.Thread(target=claim_check.warm_up, name="claim-check-warm-up", daemon=True).start()
     yield
