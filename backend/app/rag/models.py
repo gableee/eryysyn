@@ -1,8 +1,10 @@
+import logging
 import re
 from collections.abc import Callable
 from typing import TypeVar
 
 T = TypeVar("T")
+log = logging.getLogger(__name__)
 
 # One place for the embedding model. Chunker (tokenizer) and embedder must agree.
 EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
@@ -27,5 +29,9 @@ def load_pinned(load: Callable[..., T], repo: str, *args, revision: str | None =
         raise ValueError(f"{repo}: revision must be a full 40-hex commit, got {revision!r}")
     try:
         return load(repo, *args, revision=revision, local_files_only=True, **kwargs)
-    except OSError:     # not in the cache (huggingface_hub's LocalEntryNotFoundError is an OSError)
+    except OSError as exc:
+        # Usually "not in the cache" (huggingface_hub's LocalEntryNotFoundError is an OSError; transformers reports
+        # it as a plain OSError, so a narrower catch would break the normal first download). But an unreadable or
+        # corrupt cached file is an OSError too: say which, so a slow or failing download is not a mystery.
+        log.warning("%s: not loaded from the local cache (%s); downloading the pinned commit", repo, type(exc).__name__)
         return load(repo, *args, revision=revision, **kwargs)
