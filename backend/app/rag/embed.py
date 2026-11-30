@@ -2,7 +2,7 @@ from functools import lru_cache
 
 from sentence_transformers import SentenceTransformer
 
-from app.rag.models import EMBEDDING_MODEL
+from app.rag.models import EMBEDDING_MODEL, EMBEDDING_REVISION, load_pinned
 
 # bge needs this prefix on QUESTIONS only (not on chunks). Skipping it silently lowers quality.
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
@@ -11,7 +11,9 @@ QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 @lru_cache(maxsize=1)
 def _model() -> SentenceTransformer:
     # Loaded once, on first use. Uses the GPU if there is one, otherwise the CPU.
-    return SentenceTransformer(EMBEDDING_MODEL)
+    # safetensors only: the repo also ships pytorch_model.bin (a pickle file, which can run code).
+    return load_pinned(SentenceTransformer, EMBEDDING_MODEL, revision=EMBEDDING_REVISION,
+                       model_kwargs={"use_safetensors": True})
 
 
 def embed_passages(texts: list[str]) -> list[list[float]]:

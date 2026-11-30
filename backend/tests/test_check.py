@@ -44,14 +44,16 @@ def test_no_code_path_trusts_remote_code():
         for kw in call.keywords:
             if kw.arg == "trust_remote_code":
                 assert isinstance(kw.value, ast.Constant) and kw.value.value is False
-    # every download is pinned to a revision
-    downloads = [c for c in calls if _func_name(c) in {"from_pretrained", "hf_hub_download"}]
-    assert downloads, "expected some from_pretrained / hf_hub_download calls"
+    # no direct download: every one goes through load_pinned (40-hex commit, local cache first)
+    direct = [c for c in calls if _func_name(c) in {"from_pretrained", "hf_hub_download"}]
+    assert not direct, [ast.unparse(c) for c in direct]
+    downloads = [c for c in calls if _func_name(c) == "load_pinned"]
+    assert downloads, "expected some load_pinned calls"
     for call in downloads:
         assert "revision" in {kw.arg for kw in call.keywords}, ast.unparse(call)
     # model weights come only as safetensors, never pickles
     for call in downloads:
-        target = ast.unparse(call.func)
+        target = ast.unparse(call.args[0])            # the loader handed to load_pinned
         if target.startswith("AutoModel"):
             kws = {kw.arg: kw.value for kw in call.keywords}
             assert isinstance(kws.get("use_safetensors"), ast.Constant), target

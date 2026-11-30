@@ -27,6 +27,8 @@ from transformers import (
     T5ForTokenClassification,
 )
 
+from app.rag.models import load_pinned  # pinned commit, local cache first (no network on a warm load)
+
 MAX_TOKENS = 512  # all four were trained on inputs of at most 512 tokens
 BATCH_SIZE = 16
 
@@ -102,9 +104,9 @@ def _device_and_dtype(name: str) -> tuple[torch.device, torch.dtype]:
 @lru_cache(maxsize=None)
 def _load_tokenizer(name: str):
     if name == "hhem-2.1-open":
-        return AutoTokenizer.from_pretrained(HHEM_BASE.repo, revision=HHEM_BASE.revision)
+        return load_pinned(AutoTokenizer.from_pretrained, HHEM_BASE.repo, revision=HHEM_BASE.revision)
     spec = CHECKERS[name]
-    return AutoTokenizer.from_pretrained(spec.repo, revision=spec.revision, use_fast=True)
+    return load_pinned(AutoTokenizer.from_pretrained, spec.repo, revision=spec.revision, use_fast=True)
 
 
 @lru_cache(maxsize=None)
@@ -114,19 +116,20 @@ def _load_model(name: str) -> torch.nn.Module:
     if name == "hhem-2.1-open":
         model = _build_hhem(spec)
     elif name == "minicheck-flan-t5-large":
-        model = AutoModelForSeq2SeqLM.from_pretrained(
-            spec.repo, revision=spec.revision, use_safetensors=True)
+        model = load_pinned(AutoModelForSeq2SeqLM.from_pretrained,
+                            spec.repo, revision=spec.revision, use_safetensors=True)
     else:
-        model = AutoModelForSequenceClassification.from_pretrained(
-            spec.repo, revision=spec.revision, use_safetensors=True)
+        model = load_pinned(AutoModelForSequenceClassification.from_pretrained,
+                            spec.repo, revision=spec.revision, use_safetensors=True)
     return model.to(device=device, dtype=dtype).eval()
 
 
 def _build_hhem(spec: CheckerSpec) -> torch.nn.Module:
     # Same as HHEM's own modeling_hhem_v2.py: T5ForTokenClassification(flan-t5-base config),
     # stored under the attribute "t5", so its weight names start with "t5.".
-    model = T5ForTokenClassification(AutoConfig.from_pretrained(HHEM_BASE.repo, revision=HHEM_BASE.revision))
-    weights = load_file(hf_hub_download(spec.repo, "model.safetensors", revision=spec.revision))
+    model = T5ForTokenClassification(
+        load_pinned(AutoConfig.from_pretrained, HHEM_BASE.repo, revision=HHEM_BASE.revision))
+    weights = load_file(load_pinned(hf_hub_download, spec.repo, "model.safetensors", revision=spec.revision))
     weights = {key.removeprefix("t5."): value for key, value in weights.items()}
     # The encoder's word table IS the shared one (the same tensor, "tied"), so the file
     # stores it once, as shared.weight. Name it under both keys so strict loading works.

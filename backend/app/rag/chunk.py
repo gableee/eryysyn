@@ -5,7 +5,7 @@ from functools import lru_cache
 
 from transformers import AutoTokenizer
 
-from app.rag.models import EMBEDDING_MODEL
+from app.rag.models import EMBEDDING_MODEL, EMBEDDING_REVISION, load_pinned
 
 log = logging.getLogger(__name__)
 
@@ -22,7 +22,7 @@ class Chunk:
 
 @lru_cache(maxsize=1)
 def _tokenizer():
-    return AutoTokenizer.from_pretrained(EMBEDDING_MODEL)
+    return load_pinned(AutoTokenizer.from_pretrained, EMBEDDING_MODEL, revision=EMBEDDING_REVISION)
 
 
 def count_tokens(text: str) -> int:
