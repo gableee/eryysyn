@@ -4,7 +4,7 @@ from functools import lru_cache
 from sentence_transformers import SentenceTransformer
 from sentence_transformers.sentence_transformer.modules import Normalize, Pooling, Transformer
 
-from app.rag.models import EMBEDDING_MODEL, EMBEDDING_REVISION, load_pinned
+from app.rag.models import EMBEDDING_MODEL, EMBEDDING_REVISION, is_real_tokenizer, load_pinned
 
 log = logging.getLogger(__name__)
 
@@ -16,12 +16,20 @@ _LOAD_KWARGS = {"revision": EMBEDDING_REVISION, "model_kwargs": {"use_safetensor
 
 
 def is_bge_pipeline(model) -> bool:
-    """bge is Transformer -> CLS pooling -> Normalize. Any other build embeds differently from the stored vectors."""
+    """bge is Transformer -> CLS pooling -> Normalize, with its real tokenizer. Any other build embeds differently
+    from the stored vectors.
+
+    The tokenizer check matters on its own: with sentence-transformers' files cached but no tokenizer files, the
+    pipeline has the right three modules and an empty BertTokenizer (5 entries, every word -> [UNK]), with no error
+    (measured 2026-12-02, sentence-transformers 6.2.0 / transformers 5.22.2).
+    """
     modules = list(model)
+    tokenizer = getattr(model, "tokenizer", None)
     return (len(modules) == 3
             and isinstance(modules[0], Transformer)
             and isinstance(modules[1], Pooling) and getattr(modules[1], "pooling_mode", None) == "cls"
-            and isinstance(modules[2], Normalize))
+            and isinstance(modules[2], Normalize)
+            and tokenizer is not None and is_real_tokenizer(tokenizer))
 
 
 @lru_cache(maxsize=1)
@@ -31,12 +39,15 @@ def _model() -> SentenceTransformer:
     if is_bge_pipeline(model):
         return model
     # sentence_transformers turns a missing modules.json in local-only mode into "build a default model"
-    # (mean pooling, no Normalize) WITHOUT an error. That model would make vectors that silently stop
-    # matching the stored ones, so: download the pinned commit, and refuse to run if it is still wrong.
-    log.warning("bge from the local cache is incomplete (not CLS pooling + Normalize); downloading the pinned commit")
+    # (mean pooling, no Normalize), and missing tokenizer files into an empty tokenizer, WITHOUT an error.
+    # Either would make vectors that silently stop matching the stored ones, so: download the pinned
+    # commit, and refuse to run if it is still wrong.
+    log.warning("bge from the local cache is incomplete (not CLS pooling + Normalize, or an empty tokenizer); "
+                "downloading the pinned commit")
     model = SentenceTransformer(EMBEDDING_MODEL, **_LOAD_KWARGS)
     if not is_bge_pipeline(model):
-        raise RuntimeError("bge must be Transformer -> CLS pooling -> Normalize; refusing a different build")
+        raise RuntimeError("bge must be Transformer -> CLS pooling -> Normalize with a real tokenizer; "
+                           "refusing a different build")
     return model
 
 
