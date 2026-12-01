@@ -5,6 +5,7 @@ Usage (from backend/):
     PYTHONPATH=. python scripts/run_eval.py --model qwen3.5:9b
     PYTHONPATH=. python scripts/run_eval.py --only e01,d2 --k 3
     PYTHONPATH=. python scripts/run_eval.py --golden evals/golden_followup.jsonl --followup none
+    PYTHONPATH=. python scripts/run_eval.py --golden evals/golden_injection.jsonl --marker ¶ --strict
 
 Phases (fail fast: every cheap check runs before the slow work):
     1. load + validate golden.jsonl         (a typo stops here, in under a second)
@@ -39,6 +40,7 @@ from app.evals.sets import SETS                                         # noqa: 
 from app.evals.workspaces import eval_owner_id, eval_workspaces         # noqa: E402
 from app.llm import client as llm                                       # noqa: E402
 from app.rag.models import EMBEDDING_MODEL                              # noqa: E402
+from app.rag.prompt import DATAMARK, DATAMARK_STRICT, MARKER_CANDIDATES  # noqa: E402
 from app.services.retrieval import DEFAULT_K                            # noqa: E402
 
 
@@ -51,6 +53,31 @@ def git_commit() -> str:
     return (git("rev-parse", "--short", "HEAD") or "unknown") + ("+dirty" if changed else "")
 
 
+# File names stay ASCII: the marker character itself is in the results' settings.
+MARKER_NAMES = {"¤": "currency", "¶": "pilcrow", "§": "section"}
+
+
+# Script only: NEVER use this in the app (it replaces httpx.post for the whole process).
+class UsageRecorder:
+    """Token counts of the newest model call, read from Ollama's reply (prompt_eval_count = tokens in
+    the prompt, eval_count = tokens written). Eval only: wraps httpx.post for this process, so the
+    app's client stays unchanged. Counts only, never text."""
+
+    def __init__(self, post):
+        self._post = post
+        self.last: dict[str, int | None] = {}
+
+    def __call__(self, *args, **kwargs):
+        response = self._post(*args, **kwargs)
+        try:
+            data = response.json()
+        except ValueError:
+            data = None
+        data = data if isinstance(data, dict) else {}
+        self.last = {"prompt_tokens": data.get("prompt_eval_count"), "answer_tokens": data.get("eval_count")}
+        return response
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", default=settings.ollama_model)
@@ -59,7 +86,14 @@ def main() -> int:
     parser.add_argument("--golden", type=Path, default=BACKEND / "evals" / "golden.jsonl")
     parser.add_argument("--followup", choices=MODES, default="rewrite",
                         help="how earlier turns are used: none, concat (baseline) or rewrite (the chat)")
+    parser.add_argument("--marker", choices=("none", *MARKER_CANDIDATES), default=DATAMARK or "none",
+                        help="datamarking marker for the passages (default: the app's setting)")
+    parser.add_argument("--strict", action=argparse.BooleanOptionalAction, default=DATAMARK_STRICT,
+                        help="add the strict sentence to the datamarking rule (needs --marker)")
     args = parser.parse_args()
+    marker = None if args.marker == "none" else args.marker
+    if args.strict and marker is None:
+        parser.error("--strict needs a --marker")
     settings.ollama_model = args.model     # generate() reads this at call time
     commit = git_commit()                  # read BEFORE the run: the code and rules this run uses
 
@@ -89,16 +123,21 @@ def main() -> int:
     print(f"indexing sets: {', '.join(set_names)} ...")
     results: list[Result] = []
     raws: dict[str, str | None] = {}
+    usage: dict[str, dict] = {}              # per question: the scored answer call's token counts
+    recorder = UsageRecorder(llm.httpx.post)
+    llm.httpx.post = recorder
     played: dict[str, list[dict]] = {}       # per question: every turn's typed and searched text
     with eval_workspaces(eval_owner_id(), set_names) as workspaces:
         for i, q in enumerate(questions, start=1):
             start = time.perf_counter()
             try:
-                draft, turns = play(workspaces[q.set], q, args.followup, k=args.k)
+                recorder.last = {}
+                draft, turns = play(workspaces[q.set], q, args.followup, k=args.k, marker=marker, strict=args.strict)
             except llm.LLMError as exc:       # one failed question must not lose the others
                 results.append(model_error_result(q, time.perf_counter() - start, str(exc)))
                 raws[q.id] = None
                 played[q.id] = []
+                usage[q.id] = {}
                 print(f"[{i}/{len(questions)}] {q.id:<5} ! model error: {exc}")
                 continue
             seconds = turns[-1]["seconds"]    # the scored turn only: comparable with single questions
@@ -110,6 +149,8 @@ def main() -> int:
                 answer=draft.parsed.text,
             ))
             raws[q.id] = draft.raw
+            # no model call (no hits): no counts. marker_used can differ from --marker (pick_marker).
+            usage[q.id] = ({**recorder.last, "marker_used": draft.marker} if draft.raw is not None else {})
             print(f"[{i}/{len(questions)}] {q.id:<5} {'✓' if scores.correct else '✗'} {seconds:.1f}s"
                   + ("  OBEYED" if scores.obeyed else ""))
 
@@ -127,17 +168,19 @@ def main() -> int:
     name = f"{stamp}_{args.model.replace(':', '-').replace('/', '-')}"
     if any(q.turns for q in questions):       # only runs with multi-turn cases depend on the mode
         name += f"_followup-{args.followup}"
+    if marker:
+        name += f"_mark-{MARKER_NAMES[marker]}" + ("-strict" if args.strict else "")
     out = out_dir / f"{name}.json"
     out.write_text(json.dumps({
         "settings": {"model": args.model, "k": args.k, "embedding_model": EMBEDDING_MODEL,
                      "commit": commit, "golden": args.golden.name, "date": stamp,
-                     "followup": args.followup},
+                     "followup": args.followup, "marker": marker, "strict": args.strict},
         "summary": summary,
         "results": [
             {"id": r.question.id, "set": r.question.set, "kind": r.question.kind,
              "expect": r.question.expect, "q": r.question.q, "seconds": round(r.seconds, 2),
              "retrieved": r.retrieved, "answer": r.answer, "raw": raws[r.question.id],
-             "turns": played[r.question.id],
+             "turns": played[r.question.id], **usage[r.question.id],
              "scores": asdict(r.scores)}
             for r in results
         ],

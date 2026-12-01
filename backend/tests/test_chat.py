@@ -716,3 +716,84 @@ def test_a_claim_that_does_not_fit_the_answer_saves_the_answer_as_failed(chat, m
     body = r.json()
     assert body["refused"] is False and body["check"] == {"state": "failed", "claims": []}
     assert _saved_check(body["message_id"]) == ("failed", [])
+
+
+# --- Datamarking in the answer path (injection defence, Task 4) ------------------------------------
+
+def test_by_default_the_model_gets_todays_unmarked_prompt(env, monkeypatch):
+    """DATAMARK is None until the measurement passes: the prompt is build_prompt's plain one, byte for byte."""
+    import inspect
+    from app.rag.prompt import MARKER_CANDIDATES, build_prompt
+    _, ws = env
+    params = inspect.signature(chat_service.draft_answer).parameters
+    assert params["marker"].default is None and params["strict"].default is False
+    seen = {}
+    monkeypatch.setattr(llm_client, "generate", fake("Crash [1].", seen))
+    draft = chat_service.draft_answer(uuid.UUID(ws), QUESTION)
+    assert (seen["system"], seen["user"]) == build_prompt(QUESTION, draft.hits)
+    assert draft.marker is None
+    assert not any(m in seen["system"] + seen["user"] for m in MARKER_CANDIDATES)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_marked_passages_go_to_the_model_and_the_saved_answer_has_no_marker(chat, monkeypatch, strict):
+    from functools import partial
+    from app.rag.prompt import DATAMARK_STRICT_RULE
+    token, _, conv = chat
+    m, seen, checked = "¤", {}, {}
+    # The model copies the marker between words and right before a citation.
+    reply = f"It{m}crashed{m}in 1929{m}[1]. Banks{m}failed{m}[1]."
+    monkeypatch.setattr(chat_service, "draft_answer", partial(chat_service.draft_answer, marker=m, strict=strict))
+    monkeypatch.setattr(llm_client, "generate", fake(reply, seen))
+    monkeypatch.setattr(claim_check, "check_answer", fake_check(checked))
+    body = ask(token, conv).json()
+
+    assert f"{m}The{m}stock{m}market{m}crashed{m}in{m}1929," in seen["user"]     # the passage is marked
+    assert f"<question>\n{QUESTION}\n</question>" in seen["user"]                  # the question is not
+    assert (DATAMARK_STRICT_RULE.format(marker=m) in seen["system"]) is strict
+    assert body["answer"] == ANSWER                     # "fire¤[1]" -> "fire [1]": still a citation
+    assert [c["n"] for c in body["citations"]] == [1] and m not in body["citations"][0]["excerpt"]
+    assert checked["answer"] == ANSWER and body["check"] == EXPECTED_CHECK    # claim spans fit the clean text
+    saved = client.get(f"/conversations/{conv}", headers=auth(token)).json()["messages"]
+    assert saved[-1]["content"] == ANSWER and m not in str(saved)
+
+
+def _fake_hits(monkeypatch, *texts, filename="law.pdf"):
+    hits = [SimpleNamespace(chunk_id=uuid.uuid4(), document_id=uuid.uuid4(), filename=filename, page=n,
+                            text=t, score=0.9) for n, t in enumerate(texts, start=1)]
+    monkeypatch.setattr(chat_service, "search_chunks", lambda w, q, k: hits)
+
+
+def test_a_marker_that_is_real_content_is_not_used(monkeypatch):
+    """A passage with "¤" (the preferred marker) makes the answer use another one, so unmark cannot eat it."""
+    _fake_hits(monkeypatch, "The fee is ¤40 under §12.", "Plain text here.")
+    seen = {}
+    monkeypatch.setattr(llm_client, "generate", fake("The fee is ¤40 under §12¶[1].", seen))
+    draft = chat_service.draft_answer(uuid.uuid4(), "What is the fee?", marker="¤")
+    assert draft.marker == "¶"                                   # ¤ and § are content; ¶ is free
+    assert "¶The¶fee¶is¶¤40¶under¶§12." in seen["user"] and "¶Plain¶text¶here." in seen["user"]
+    assert draft.raw == draft.parsed.text == "The fee is ¤40 under §12 [1]."   # only the marker went
+
+
+def test_when_every_marker_is_content_the_answer_is_not_marked_and_the_log_has_no_text(monkeypatch, caplog):
+    from app.rag.prompt import build_prompt
+    _fake_hits(monkeypatch, "Secret ¤ one ¶ two § three.")
+    seen = {}
+    monkeypatch.setattr(llm_client, "generate", fake("Secret ¤ one [1].", seen))
+    with caplog.at_level("WARNING"):
+        draft = chat_service.draft_answer(uuid.uuid4(), "What?", marker="¶", strict=True)
+    assert draft.marker is None
+    assert (seen["system"], seen["user"]) == build_prompt("What?", draft.hits)   # today's prompt
+    assert draft.parsed.text == "Secret ¤ one [1]."                               # nothing was eaten
+    assert "Datamarking skipped" in caplog.text and "Secret" not in caplog.text and "What?" not in caplog.text
+
+
+def test_a_marker_in_a_file_name_is_not_used(monkeypatch):
+    """File names are not marked, but a reply may quote one: unmark must not eat its "§"."""
+    _fake_hits(monkeypatch, "The fee is due in May.", filename="§12 rules.pdf")
+    seen = {}
+    monkeypatch.setattr(llm_client, "generate", fake("See §12 rules.pdf: May [1].", seen))
+    draft = chat_service.draft_answer(uuid.uuid4(), "When is the fee due?", marker="§")
+    assert draft.marker == "¤"                                   # § is in the file name; ¤ is free
+    assert 'file="§12 rules.pdf"' in seen["user"] and "¤The¤fee¤is¤due¤in¤May." in seen["user"]
+    assert draft.parsed.text == "See §12 rules.pdf: May [1]."

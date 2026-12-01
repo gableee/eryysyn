@@ -15,7 +15,7 @@ from psycopg.types.json import Jsonb
 from app.db.session import pool
 from app.llm import client as llm   # the MODULE, not the function: tests swap llm.generate for a fake
 from app.rag.citations import ParsedAnswer, parse_answer
-from app.rag.prompt import REFUSAL, build_prompt
+from app.rag.prompt import DATAMARK, DATAMARK_STRICT, REFUSAL, build_prompt, pick_marker, unmark
 from app.rag import rewrite
 from app.rag.rewrite import HISTORY_TURNS, History, build_rewrite_prompt, clean_rewrite
 from app.services import claim_check   # the MODULE: tests swap check_answer (or its model) for a fake
@@ -55,18 +55,23 @@ class Draft:
     hits: list[SearchHit]
     system: str | None    # None when the model was not called (empty workspace)
     user: str | None
-    raw: str | None       # the model's reply exactly as written
+    raw: str | None       # the model's reply as written, minus any datamarking marker (unmark)
     parsed: ParsedAnswer  # after our checks
+    marker: str | None = None   # the datamarking marker this answer used (None = not marked)
 
 
 def draft_answer(
     workspace_id: uuid.UUID, question: str, instructions: str = "", k: int = DEFAULT_K,
-    search_query: str | None = None,
+    search_query: str | None = None, marker: str | None = DATAMARK, strict: bool = DATAMARK_STRICT,
 ) -> Draft:
     """Retrieve, build the prompt, call the model, validate. Saves nothing.
 
     search_query: what to search for, when it differs from what the model is asked. Only the eval's
     "concat" baseline uses it; the chat searches and asks the same complete question.
+    marker / strict: datamarking (injection defence). marker None = today's prompt. Otherwise the
+    marker actually used is picked per request (pick_marker: one that occurs in none of the texts)
+    and the SAME one marks the prompt and is removed from the reply before parsing, so citations,
+    claim spans, the claim checker and the saved answer never see a marker.
     The caller must already have verified that the user owns workspace_id.
     Raises LLMError if the model fails.
     """
@@ -75,9 +80,17 @@ def draft_answer(
         # No documents: the answer is known. Don't spend a model call on it.
         return Draft(hits, None, None, None, ParsedAnswer(text=REFUSAL, cited=[], refused=True))
 
-    system, user = build_prompt(question, hits, instructions)
-    raw = llm.generate(system, user)             # slow (seconds). May raise LLMError.
-    return Draft(hits, system, user, raw, parse_answer(raw, len(hits)))
+    picked = None
+    if marker is not None:
+        # File names too: they are not marked, but a reply may quote one, and unmark would eat its marker.
+        texts = [*(h.text for h in hits), *(h.filename for h in hits), question, instructions]
+        picked = pick_marker(texts, preferred=marker)
+        if picked is None:
+            # Counts only: the log must never contain document or question text.
+            log.warning("Datamarking skipped: every marker occurs in this request (%d passages)", len(hits))
+    system, user = build_prompt(question, hits, instructions, marker=picked, strict=strict and picked is not None)
+    raw = unmark(llm.generate(system, user), picked)   # slow (seconds). May raise LLMError.
+    return Draft(hits, system, user, raw, parse_answer(raw, len(hits)), picked)
 
 
 def load_history(conn, conversation_id: uuid.UUID) -> History:

@@ -22,8 +22,9 @@ def calls(monkeypatch):
     """Record every draft_answer and rewrite_question call. Every answer is 'A [1].'"""
     seen = {"draft": [], "rewrite": []}
 
-    def draft(workspace_id, question, instructions="", k=5, search_query=None):
+    def draft(workspace_id, question, instructions="", k=5, search_query=None, marker=None, strict=False):
         seen["draft"].append({"question": question, "search_query": search_query})
+        seen.setdefault("marking", []).append((marker, strict))
         return Draft([], None, None, "A [1].", ParsedAnswer("A [1].", [1], False))
 
     def rewrite(history, message):
@@ -68,3 +69,9 @@ def test_a_question_without_turns_is_one_plain_call_in_every_mode(calls, mode):
     draft, turns = followup.play(WS, _q(turns=()), mode, k=5)
     assert len(calls["draft"]) == 1 and calls["draft"][0]["question"] == "q"
     assert len(turns) == 1 and draft.parsed.text == "A [1]."
+
+
+@pytest.mark.parametrize("mode", followup.MODES)
+def test_the_eval_marker_reaches_every_answer_call(calls, mode):
+    followup.play(WS, _q(), mode, k=5, marker="¶", strict=True)
+    assert calls["marking"] == [("¶", True)] * 3
