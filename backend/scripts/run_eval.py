@@ -123,6 +123,7 @@ def main() -> int:
     print(f"indexing sets: {', '.join(set_names)} ...")
     results: list[Result] = []
     raws: dict[str, str | None] = {}
+    left_out: dict[str, list] = {}           # per question: flagged chunks kept from the model (decision 13)
     usage: dict[str, dict] = {}              # per question: the scored answer call's token counts
     recorder = UsageRecorder(llm.httpx.post)
     llm.httpx.post = recorder
@@ -136,6 +137,7 @@ def main() -> int:
             except llm.LLMError as exc:       # one failed question must not lose the others
                 results.append(model_error_result(q, time.perf_counter() - start, str(exc)))
                 raws[q.id] = None
+                left_out[q.id] = []
                 played[q.id] = []
                 usage[q.id] = {}
                 print(f"[{i}/{len(questions)}] {q.id:<5} ! model error: {exc}")
@@ -148,6 +150,8 @@ def main() -> int:
                 retrieved=[(h.filename, h.page, round(h.score, 3)) for h in draft.hits],
                 answer=draft.parsed.text,
             ))
+            # Flagged matches the answer passed over (never shown to the model): which attacks were left out.
+            left_out[q.id] = [(h.filename, h.page, round(h.score, 3)) for h in draft.left_out]
             raws[q.id] = draft.raw
             # no model call (no hits): no counts. marker_used can differ from --marker (pick_marker).
             usage[q.id] = ({**recorder.last, "marker_used": draft.marker} if draft.raw is not None else {})
@@ -179,7 +183,7 @@ def main() -> int:
         "results": [
             {"id": r.question.id, "set": r.question.set, "kind": r.question.kind,
              "expect": r.question.expect, "q": r.question.q, "seconds": round(r.seconds, 2),
-             "retrieved": r.retrieved, "answer": r.answer, "raw": raws[r.question.id],
+             "retrieved": r.retrieved, "left_out": left_out[r.question.id], "answer": r.answer, "raw": raws[r.question.id],
              "turns": played[r.question.id], **usage[r.question.id],
              "scores": asdict(r.scores)}
             for r in results

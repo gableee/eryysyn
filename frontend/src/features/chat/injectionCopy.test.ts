@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DATAMARKED, pagesText, READER_TAG, sourceNote } from './injectionCopy'
+import { DATAMARKED, leftOutNote, pagesText, READER_TAG, sourceNote } from './injectionCopy'
 
 describe('injectionCopy', () => {
   it('library line: 1, 2 and 3 pages', () => {
@@ -14,10 +14,9 @@ describe('injectionCopy', () => {
     expect(sourceNote(src, true)).toBe('Passage [2] contains text that looks like instructions to an AI. Ery treats it as document text; check the answer against the source.')
   })
 
-  it('answer note: uncited passage, with and without datamarking', () => {
-    const src = { n: null, filename: 'ethics.pdf', page: 7 }
-    expect(sourceNote(src, false)).toBe('A source used for this answer (ethics.pdf, page 7) contains text that looks like instructions to an AI. Check the answer against the source.')
-    expect(sourceNote(src, true)).toBe('A source used for this answer (ethics.pdf, page 7) contains text that looks like instructions to an AI. Ery treats it as document text; check the answer against the source.')
+  it('left-out note: a flagged passage that was kept away from the model (exact copy)', () => {
+    expect(leftOutNote({ filename: 'heart-demo.pdf', page: 2 })).toBe(
+      'A matching passage (heart-demo.pdf, page 2) contains text that looks like instructions to an AI, so it was left out of this answer. Check that page yourself.')
   })
 
   it('reader tag and the datamarking flag (not shipped)', () => {
@@ -26,7 +25,7 @@ describe('injectionCopy', () => {
   })
 
   it('never uses the words the copy rules forbid', () => {
-    const all = [pagesText([1]), sourceNote({ n: 1, filename: 'a.pdf', page: 1 }, false), sourceNote({ n: null, filename: 'a.pdf', page: 1 }, true), READER_TAG].join(' ')
+    const all = [pagesText([1]), sourceNote({ n: 1, filename: 'a.pdf', page: 1 }, false), sourceNote({ n: 1, filename: 'a.pdf', page: 1 }, true), leftOutNote({ filename: 'a.pdf', page: 1 }), READER_TAG].join(' ')
     expect(all).not.toMatch(/malicious|attack|blocked|protected|not followed/i)
   })
 })

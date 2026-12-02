@@ -23,16 +23,35 @@ afterEach(() => vi.useRealTimers())
 
 describe('AnswerMessage: text that looks like instructions to an AI', () => {
   const NOTE = 'contains text that looks like instructions to an AI. Check the answer against the source.'
+  const LEFT_OUT = 'contains text that looks like instructions to an AI, so it was left out of this answer. Check that page yourself.'
   it('one note per flagged source, in the order given, as real text', () => {
     const msg = answer('The maker is liable [1].', [cite(1)], { flagged_sources: [
       { n: 2, filename: 'ethics.pdf', page: 7 }, { n: null, filename: 'ethics.pdf', page: 9 },
     ] })
     const { container } = render(<AnswerMessage message={msg} onSelectCitation={vi.fn()} />)
-    const a = screen.getByText(`Passage [2] ${NOTE}`)
-    const b = screen.getByText(`A source used for this answer (ethics.pdf, page 9) ${NOTE}`)
+    const a = screen.getByText(`Passage [2] ${NOTE}`)                       // an answer saved before Task 11
+    const b = screen.getByText(`A matching passage (ethics.pdf, page 9) ${LEFT_OUT}`)
     expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(a.className).toMatch(/checkNote/)
+    expect(b.className).toMatch(/checkNote/)
     expect(container.querySelector('[aria-hidden="true"]')?.textContent).not.toContain('instructions')
+  })
+  it('a refusal also shows its left-out notes, under the refusal', () => {
+    const msg = answer('Not found.', [], { refused: true, flagged_sources: [
+      { n: null, filename: 'heart-demo.pdf', page: 2 }, { n: null, filename: 'heart-demo.pdf', page: 4 },
+    ] })
+    render(<AnswerMessage message={msg} onSelectCitation={vi.fn()} />)
+    const refusal = screen.getByText('Not found in your documents.')
+    const a = screen.getByText(`A matching passage (heart-demo.pdf, page 2) ${LEFT_OUT}`)
+    const b = screen.getByText(`A matching passage (heart-demo.pdf, page 4) ${LEFT_OUT}`)
+    expect(refusal.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(a.className).toMatch(/checkNote/)
+  })
+  it('a refusal with no flagged sources shows no note', () => {
+    const { container } = render(<AnswerMessage message={answer('Not found.', [], { refused: true, flagged_sources: [] })} onSelectCitation={vi.fn()} />)
+    expect(container).not.toHaveTextContent('instructions to an AI')
+    expect(container).toHaveTextContent('Not found in your documents.')
   })
   it('shows nothing for an empty list', () => {
     const { container } = render(<AnswerMessage message={answer('The maker is liable [1].', [cite(1)], { flagged_sources: [] })} onSelectCitation={vi.fn()} />)

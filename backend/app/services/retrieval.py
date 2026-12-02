@@ -46,3 +46,55 @@ def search_chunks(workspace_id: uuid.UUID, question: str, k: int = DEFAULT_K) ->
         ).fetchall()
 
     return [SearchHit(*row) for row in rows]
+
+
+def search_for_answer(
+    workspace_id: uuid.UUID, question: str, k: int = DEFAULT_K,
+) -> tuple[list[SearchHit], list[SearchHit]]:
+    """What an answer may use (decision 13): (hits, left_out), both best first.
+
+    hits     = up to k chunks closest to the question that are NOT flagged (not-scanned chunks count as
+               not flagged, as before). A flagged chunk is never sent to the model; the next unflagged one
+               fills its place, so the model still sees k passages when the workspace has that many.
+    left_out = the flagged chunks that ranked above the k-th hit: the ones the answer passed over. A flagged
+               chunk ranked below it would not have been used anyway, so it gets no note; neither does one
+               whose score ties with the k-th hit's exactly (strict ">"). With fewer than k hits the whole
+               workspace was passed over, so every flagged chunk is in it. Each chunk is listed (the chat turns
+               them into notes: one per page, at most k, chat.left_out_notes).
+
+    Ranked list (U = unflagged, F = flagged), k = 2:   F1 U1 F2 U2 F3 U3   ->   hits [U1, U2], left_out [F1, F2]
+
+    The caller must already have verified that the user owns workspace_id.
+    """
+    query_vector = _vector_literal(embed_query(question))
+    select = (
+        "select c.id, c.document_id, d.filename, c.page, c.text, "
+        "       1 - (c.embedding <=> %s::vector) as score, "
+        "       coalesce(c.injection_flag, false) as flagged "
+        "from chunks c join documents d on d.id = c.document_id "
+        "where c.workspace_id = %s "          # the ownership wall: always present
+        "  and c.embedding_model = %s "       # never compare vectors from different models
+    )
+    with pool.connection() as conn:
+        conn.execute("set local hnsw.iterative_scan = strict_order")   # see search_chunks
+        # "is not true": false AND null (not scanned) are used, as before.
+        rows = conn.execute(
+            select + "and c.injection_flag is not true order by c.embedding <=> %s::vector limit %s",
+            (query_vector, workspace_id, EMBEDDING_MODEL, query_vector, k),
+        ).fetchall()
+        hits = [SearchHit(*row) for row in rows]
+        # Flagged chunks that score higher than the k-th hit (the same expression as "score", so the comparison
+        # is exact). Fewer than k hits: no bound, every flagged chunk was passed over. No LIMIT, so the planner
+        # most likely skips the HNSW index (it is used for ORDER BY ... LIMIT) and reads the workspace's chunks
+        # through the workspace_id index, checking the flag on each: exact, but the cost grows with the
+        # workspace's size, not with the number of flags. A few ms at today's scale; not checked with EXPLAIN.
+        # If it ever matters: a partial index on chunks (workspace_id) where injection_flag (a migration).
+        bound, params = "", [query_vector, workspace_id, EMBEDDING_MODEL]
+        if hits and len(hits) >= k:
+            bound = "and 1 - (c.embedding <=> %s::vector) > %s "
+            params += [query_vector, hits[-1].score]
+        rows = conn.execute(
+            select + "and c.injection_flag " + bound + "order by c.embedding <=> %s::vector",
+            (*params, query_vector),
+        ).fetchall()
+    return hits, [SearchHit(*row) for row in rows]

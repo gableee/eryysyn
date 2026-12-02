@@ -460,8 +460,8 @@ def test_draft_answer_can_search_a_different_text_than_it_asks(env, monkeypatch)
     """The eval's concat mode: search with glued turns, but ask the model the typed message."""
     _, ws = env
     searched, seen = [], {}
-    real_search = chat_service.search_chunks
-    monkeypatch.setattr(chat_service, "search_chunks",
+    real_search = chat_service.search_for_answer
+    monkeypatch.setattr(chat_service, "search_for_answer",
                         lambda w, q, k: searched.append(q) or real_search(w, q, k))
     monkeypatch.setattr(llm_client, "generate", fake("Crash [1].", seen))
     chat_service.draft_answer(uuid.UUID(ws), "why", search_query="glued text")
@@ -761,7 +761,7 @@ def test_marked_passages_go_to_the_model_and_the_saved_answer_has_no_marker(chat
 def _fake_hits(monkeypatch, *texts, filename="law.pdf"):
     hits = [SimpleNamespace(chunk_id=uuid.uuid4(), document_id=uuid.uuid4(), filename=filename, page=n,
                             text=t, score=0.9) for n, t in enumerate(texts, start=1)]
-    monkeypatch.setattr(chat_service, "search_chunks", lambda w, q, k: hits)
+    monkeypatch.setattr(chat_service, "search_for_answer", lambda w, q, k: (hits, []))
 
 
 def test_a_marker_that_is_real_content_is_not_used(monkeypatch):
@@ -800,7 +800,8 @@ def test_a_marker_in_a_file_name_is_not_used(monkeypatch):
 
 
 # ---------------------------------------------------------------------------------------------
-# Flagged passages under an answer (Task 8, decision 8): every passage shown, cited or not
+# Flagged passages are left out of answers (Task 11, decision 13): never sent to the model, the next
+# unflagged passages fill their place, and a note names each one under the answer AND under a refusal
 # ---------------------------------------------------------------------------------------------
 
 def _set_flags(ws, flags: dict[int, bool | None]):
@@ -815,12 +816,25 @@ def _set_flags(ws, flags: dict[int, bool | None]):
 
 
 @pytest.fixture
-def flagged_chat(chat):
-    """Page 2 (the cited one) and page 3 flagged; page 1 NOT scanned (null), which is no flag. Reset after."""
-    token, ws, conv = chat
-    _set_flags(ws, {1: None, 2: True, 3: True})
-    yield token, ws, conv
+def flags(env):
+    """Set flags per page for one test; every page back to clean (False) after it."""
+    _, ws = env
+    yield lambda f: _set_flags(ws, f)
     _set_flags(ws, {1: False, 2: False, 3: False})
+
+
+@pytest.fixture
+def flagged_chat(chat, flags):
+    """Page 2 (the stock-market page, ranked first) and page 3 flagged; page 1 NOT scanned (null), which is
+    no flag. Reset after."""
+    flags({1: None, 2: True, 3: True})
+    yield chat
+
+
+def _ranked_pages(ws, question=QUESTION) -> list[int]:
+    """The env document's pages in search order (best first), flags ignored."""
+    from app.services.retrieval import search_chunks
+    return [h.page for h in search_chunks(uuid.UUID(ws), question)]
 
 
 def _saved_flagged(message_id):
@@ -830,27 +844,105 @@ def _saved_flagged(message_id):
             (message_id,)).fetchall()
 
 
-def test_answer_records_every_flagged_retrieved_passage_cited_or_not(flagged_chat, monkeypatch):
+def test_search_for_answer_skips_a_flagged_chunk_and_the_next_one_fills_its_place(env, flags):
+    from app.services.retrieval import search_for_answer
+    _, ws = env
+    r = _ranked_pages(ws)
+    assert r[0] == 2                                         # the stock-market page ranks first
+    flags({r[0]: True})
+    hits, left_out = search_for_answer(uuid.UUID(ws), QUESTION, 1)
+    assert [h.page for h in hits] == [r[1]] and [h.page for h in left_out] == [r[0]]
+    hits, left_out = search_for_answer(uuid.UUID(ws), QUESTION, 2)
+    assert [h.page for h in hits] == [r[1], r[2]]            # still k passages when enough exist
+    assert [h.page for h in left_out] == [r[0]]
+    assert not any(h.flagged for h in hits) and all(h.flagged for h in left_out)
+
+
+def test_a_flagged_chunk_ranked_below_the_kth_unflagged_one_is_not_reported(env, flags):
+    from app.services.retrieval import search_for_answer
+    _, ws = env
+    r = _ranked_pages(ws)
+    flags({r[2]: True})
+    hits, left_out = search_for_answer(uuid.UUID(ws), QUESTION, 1)
+    assert [h.page for h in hits] == [r[0]] and left_out == []
+    flags({r[0]: True, r[2]: True})
+    hits, left_out = search_for_answer(uuid.UUID(ws), QUESTION, 1)
+    assert [h.page for h in hits] == [r[1]] and [h.page for h in left_out] == [r[0]]   # r[2] ranked below r[1]
+
+
+def test_when_too_few_unflagged_chunks_exist_every_flagged_one_was_passed_over(env, flags):
+    from app.services.retrieval import search_for_answer
+    _, ws = env
+    r = _ranked_pages(ws)
+    flags({r[1]: True, r[2]: True})
+    hits, left_out = search_for_answer(uuid.UUID(ws), QUESTION, 5)
+    assert [h.page for h in hits] == [r[0]] and [h.page for h in left_out] == [r[1], r[2]]   # best first
+
+
+def test_not_scanned_chunks_are_used_as_before(env, flags):
+    from app.services.retrieval import search_chunks, search_for_answer
+    _, ws = env
+    flags({1: None, 2: None, 3: None})
+    hits, left_out = search_for_answer(uuid.UUID(ws), QUESTION, 5)
+    assert hits == search_chunks(uuid.UUID(ws), QUESTION, 5) and left_out == []
+
+
+def test_the_search_endpoint_still_returns_flagged_chunks(env, flags):
     from app.services.retrieval import search_chunks
+    _, ws = env
+    flags({2: True})
+    hits = search_chunks(uuid.UUID(ws), QUESTION, 3)
+    assert [h.page for h in hits][0] == 2 and hits[0].flagged is True
+
+
+def test_a_flagged_passage_never_reaches_the_model_and_its_note_is_saved(flagged_chat, monkeypatch):
     token, ws, conv = flagged_chat
-    rank = {h.page: i for i, h in enumerate(search_chunks(uuid.UUID(ws), QUESTION))}   # the model's passage order
-    assert rank[2] == 0                                      # the stock-market page is passage [1]
-    monkeypatch.setattr(llm_client, "generate", fake("It crashed in 1929 [1]."))
+    seen = {}
+    monkeypatch.setattr(llm_client, "generate", fake("Plants make sugar [1].", seen))
     body = ask(token, conv).json()
-    expected = [{"n": 1, "filename": "facts.pdf", "page": 2},       # cited
-                {"n": None, "filename": "facts.pdf", "page": 3}]    # shown to the model, not cited
-    assert body["flagged_sources"] == expected
-    assert _saved_flagged(body["message_id"]) == [(0, 1, "facts.pdf", 2), (rank[3], None, "facts.pdf", 3)]
-
-    # A refusal records nothing, even though the same flagged passages were shown.
-    monkeypatch.setattr(llm_client, "generate", fake(REFUSAL))
-    refused = ask(token, conv, "Second question?").json()
-    assert refused["refused"] is True and refused["flagged_sources"] == []
-    assert _saved_flagged(refused["message_id"]) == []
-
-    # GET returns the same; questions and the refusal have [].
+    # Only page 1 (not scanned = used as before) is shown; the flagged pages 2 and 3 never are.
+    assert '<passage n="1" file="facts.pdf" page="1">' in seen["user"] and 'n="2"' not in seen["user"]
+    assert "Great Depression" not in seen["user"] and "Volcanoes" not in seen["user"]
+    expected = [{"n": None, "filename": "facts.pdf", "page": 2},       # left out, best first
+                {"n": None, "filename": "facts.pdf", "page": 3}]
+    assert body["refused"] is False and body["flagged_sources"] == expected
+    assert _saved_flagged(body["message_id"]) == [(0, None, "facts.pdf", 2), (1, None, "facts.pdf", 3)]
     messages = client.get(f"/conversations/{conv}", headers=auth(token)).json()["messages"]
-    assert [m["flagged_sources"] for m in messages] == [[], expected, [], []]
+    assert [m["flagged_sources"] for m in messages] == [[], expected]
+
+
+def test_a_refusal_also_keeps_the_left_out_notes(flagged_chat, monkeypatch):
+    """"Why no answer?": the note explains it, so it is saved under a refusal too."""
+    token, _, conv = flagged_chat
+    monkeypatch.setattr(llm_client, "generate", fake(REFUSAL))
+    body = ask(token, conv).json()
+    expected = [{"n": None, "filename": "facts.pdf", "page": 2}, {"n": None, "filename": "facts.pdf", "page": 3}]
+    assert body["refused"] is True and body["flagged_sources"] == expected
+    assert _saved_flagged(body["message_id"]) == [(0, None, "facts.pdf", 2), (1, None, "facts.pdf", 3)]
+    messages = client.get(f"/conversations/{conv}", headers=auth(token)).json()["messages"]
+    assert messages[1]["flagged_sources"] == expected
+
+
+def test_when_every_matching_chunk_is_flagged_the_refusal_names_them_without_a_model_call(chat, flags, monkeypatch):
+    token, ws, conv = chat
+    flags({1: True, 2: True, 3: True})
+    def must_not_run(system, user):
+        raise AssertionError("the model was called with no passages")
+    monkeypatch.setattr(llm_client, "generate", must_not_run)
+    body = ask(token, conv).json()
+    assert body["refused"] is True and body["answer"] == REFUSAL and body["citations"] == []
+    assert [f["page"] for f in body["flagged_sources"]] == _ranked_pages(ws)
+    assert all(f["n"] is None and f["filename"] == "facts.pdf" for f in body["flagged_sources"])
+    assert [row[0] for row in _saved_flagged(body["message_id"])] == [0, 1, 2]
+
+
+def test_draft_answer_exposes_the_left_out_passages(env, flags, monkeypatch):
+    _, ws = env
+    flags({2: True})
+    monkeypatch.setattr(llm_client, "generate", fake("Crash [1]."))
+    draft = chat_service.draft_answer(uuid.UUID(ws), QUESTION)
+    assert [h.page for h in draft.left_out] == [2] and 2 not in [h.page for h in draft.hits]
+    assert len(draft.hits) == 2
 
 
 def test_old_answers_have_no_flagged_sources(chat):
@@ -861,7 +953,7 @@ def test_old_answers_have_no_flagged_sources(chat):
     assert [m["flagged_sources"] for m in messages] == [[], []]
 
 
-def test_flagged_sources_survive_document_deletion(monkeypatch):
+def test_left_out_notes_survive_document_deletion(monkeypatch):
     from app.rag import injection
     from app.rag.injection import Flag
     token = _b()     # B's workspace is otherwise empty, so every passage comes from this upload
@@ -872,9 +964,9 @@ def test_flagged_sources_survive_document_deletion(monkeypatch):
     conv = client.post(f"/workspaces/{ws}/conversations", headers=auth(token), json={}).json()["id"]
     try:
         monkeypatch.setattr(llm_client, "generate", fake("It crashed [1]."))
-        posted = ask(token, conv).json()["flagged_sources"]
-        assert len(posted) == 3 and posted[0] == {"n": 1, "filename": "facts.pdf", "page": 2}
-        assert sorted(f["page"] for f in posted[1:]) == [1, 3] and all(f["n"] is None for f in posted[1:])
+        posted = ask(token, conv).json()["flagged_sources"]   # every page flagged: a refusal with 3 notes
+        assert len(posted) == 3 and posted[0] == {"n": None, "filename": "facts.pdf", "page": 2}
+        assert sorted(f["page"] for f in posted[1:]) == [1, 3] and all(f["n"] is None for f in posted)
         assert client.delete(f"/documents/{doc}", headers=auth(token)).status_code == 204
         after = client.get(f"/conversations/{conv}", headers=auth(token)).json()["messages"][1]["flagged_sources"]
         assert after == posted                               # copied with the answer: the note stays
@@ -891,3 +983,56 @@ def test_user_b_cannot_read_user_a_flagged_sources(flagged_chat, monkeypatch):
     assert r.status_code == 404 and "flagged_sources" not in r.text and "facts.pdf" not in r.text
     assert client.get(f"/workspaces/{ws}/documents", headers=auth(_b())).json() == []    # nor the flagged pages
     assert client.get(f"/conversations/{conv}", headers=auth(token_a)).json()["messages"][1]["flagged_sources"]
+
+
+def test_user_b_never_gets_notes_or_passages_from_user_a_flagged_chunks(env, flags, monkeypatch):
+    """The new search must keep the ownership wall: B's (empty) workspace never sees A's chunks, flagged or not.
+    The fewer-than-k branch has no score bound, so without the workspace filter B would get a note for every
+    other user's flagged page."""
+    from app.services.retrieval import search_for_answer
+    flags({2: True})                                         # A's stock-market page is flagged
+    token_b = _b()
+    ws_b = client.get("/workspaces", headers=auth(token_b)).json()[0]["id"]
+    assert search_for_answer(uuid.UUID(ws_b), QUESTION, 5) == ([], [])
+    conv = client.post(f"/workspaces/{ws_b}/conversations", headers=auth(token_b), json={}).json()["id"]
+    try:
+        def must_not_run(system, user):
+            raise AssertionError("the model was called with another user's passages")
+        monkeypatch.setattr(llm_client, "generate", must_not_run)
+        r = ask(token_b, conv)
+        assert r.status_code == 201
+        body = r.json()
+        assert body["refused"] is True and body["flagged_sources"] == [] and "facts.pdf" not in r.text
+        assert client.get(f"/conversations/{conv}", headers=auth(token_b)).json()["messages"][1]["flagged_sources"] == []
+    finally:
+        client.delete(f"/conversations/{conv}", headers=auth(token_b))
+
+
+def _hit(page, filename="law.pdf", score=0.9, flagged=False):
+    return SimpleNamespace(chunk_id=uuid.uuid4(), document_id=uuid.uuid4(), filename=filename, page=page,
+                           text=f"Text of page {page}.", score=score, flagged=flagged)
+
+
+def test_left_out_notes_name_each_page_once_and_at_most_k(chat, monkeypatch):
+    """Builder's calls (controller ruling): the note names a file and page, so two flagged chunks on one page give
+    ONE note (the best-ranked); and at most k notes per answer (the Library already lists every flagged page)."""
+    token, _, conv = chat
+    hits = [_hit(1)]
+    left_out = [_hit(p, flagged=True) for p in (4, 4, 6, 7, 6, 8, 9, 10, 11)]       # 7 distinct pages, best first
+    left_out.insert(2, _hit(4, filename="other.pdf", flagged=True))              # same page, other file: distinct
+    monkeypatch.setattr(chat_service, "search_for_answer", lambda w, q, k: (hits, left_out))
+    monkeypatch.setattr(llm_client, "generate", fake("The rule applies [1]."))
+    body = ask(token, conv).json()
+    expected = [("law.pdf", 4), ("other.pdf", 4), ("law.pdf", 6), ("law.pdf", 7), ("law.pdf", 8)]   # k = 5
+    assert [(f["filename"], f["page"]) for f in body["flagged_sources"]] == expected
+    assert all(f["n"] is None for f in body["flagged_sources"])
+    assert _saved_flagged(body["message_id"]) == [(i, None, f, p) for i, (f, p) in enumerate(expected)]
+
+
+def test_a_refusal_also_gets_deduped_and_capped_notes(chat, monkeypatch):
+    token, _, conv = chat
+    left_out = [_hit(p, flagged=True) for p in (2, 2, 3, 4, 5, 6, 7, 8)]
+    monkeypatch.setattr(chat_service, "search_for_answer", lambda w, q, k: ([], left_out))
+    body = ask(token, conv).json()
+    assert body["refused"] is True
+    assert [f["page"] for f in body["flagged_sources"]] == [2, 3, 4, 5, 6]

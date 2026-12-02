@@ -20,7 +20,7 @@ from app.rag import rewrite
 from app.rag.rewrite import HISTORY_TURNS, History, build_rewrite_prompt, clean_rewrite
 from app.services import claim_check   # the MODULE: tests swap check_answer (or its model) for a fake
 from app.services.claim_check import AnswerCheck
-from app.services.retrieval import DEFAULT_K, SearchHit, search_chunks
+from app.services.retrieval import DEFAULT_K, SearchHit, search_for_answer
 
 log = logging.getLogger(__name__)
 
@@ -41,9 +41,11 @@ class Citation:
 
 @dataclass(frozen=True)
 class FlaggedSource:
-    """A passage shown to the model whose chunk was flagged at upload (cited or not: decision 8)."""
-    position: int                   # rank in the retrieved list (0 = passage [1])
-    n: int | None                   # the [n] if the answer cites it, else None (the note names file and page)
+    """A matching passage whose chunk was flagged at upload, so it was left out of the answer (decision 13).
+    Saved under answers AND refusals: the note says why it is missing. Rows saved before decision 13 may have
+    a number in n (a flagged passage the model was shown and cited); new rows never do."""
+    position: int                   # rank among the notes (0 = the best match)
+    n: int | None                   # always None now: the passage has no [n], the note names file and page
     filename: str
     page: int
 
@@ -56,18 +58,19 @@ class ChatResult:
     citations: list[Citation]
     search_question: str            # the complete question that was searched and answered
     check: AnswerCheck | None       # None = not checked (a refusal); else state "checked" or "failed"
-    flagged_sources: list[FlaggedSource] = field(default_factory=list)   # [] for a refusal
+    flagged_sources: list[FlaggedSource] = field(default_factory=list)   # left out; also on a refusal
 
 
 @dataclass(frozen=True)
 class Draft:
     """Every stage of one answer, before saving. The script prints all of it."""
-    hits: list[SearchHit]
+    hits: list[SearchHit]   # the passages the model saw: never a flagged chunk
     system: str | None    # None when the model was not called (empty workspace)
     user: str | None
     raw: str | None       # the model's reply as written, minus any datamarking marker (unmark)
     parsed: ParsedAnswer  # after our checks
     marker: str | None = None   # the datamarking marker this answer used (None = not marked)
+    left_out: list[SearchHit] = field(default_factory=list)   # flagged matches kept away from the model, best first
 
 
 def draft_answer(
@@ -85,10 +88,12 @@ def draft_answer(
     The caller must already have verified that the user owns workspace_id.
     Raises LLMError if the model fails.
     """
-    hits = search_chunks(workspace_id, search_query or question, k)   # k = passages the model will see
+    # k = passages the model will see. Flagged chunks are never among them (decision 13): the next unflagged
+    # ones fill their place, and left_out says which flagged chunks the answer passed over.
+    hits, left_out = search_for_answer(workspace_id, search_query or question, k)
     if not hits:
-        # No documents: the answer is known. Don't spend a model call on it.
-        return Draft(hits, None, None, None, ParsedAnswer(text=REFUSAL, cited=[], refused=True))
+        # No documents (or every chunk is flagged): the answer is known. Don't spend a model call on it.
+        return Draft(hits, None, None, None, ParsedAnswer(text=REFUSAL, cited=[], refused=True), left_out=left_out)
 
     picked = None
     if marker is not None:
@@ -100,7 +105,7 @@ def draft_answer(
             log.warning("Datamarking skipped: every marker occurs in this request (%d passages)", len(hits))
     system, user = build_prompt(question, hits, instructions, marker=picked, strict=strict and picked is not None)
     raw = unmark(llm.generate(system, user), picked)   # slow (seconds). May raise LLMError.
-    return Draft(hits, system, user, raw, parse_answer(raw, len(hits)), picked)
+    return Draft(hits, system, user, raw, parse_answer(raw, len(hits)), picked, left_out)
 
 
 def load_history(conn, conversation_id: uuid.UUID) -> History:
@@ -165,14 +170,9 @@ def answer_question(
     # The file name and page come from OUR search result, never from the model's text.
     cited_hits = [(n, draft.hits[n - 1]) for n in parsed.cited]
     citations: list[Citation] = []
-    # Every passage the model saw whose chunk was flagged at upload, cited or not (decision 8: telling the
-    # model "don't cite this" must not hide the warning). The flag came with the search result, so it is the
-    # state of the chunk the model was shown. A refusal states nothing from the passages: nothing to warn about.
-    cited_set = set(parsed.cited)
-    flagged = [] if parsed.refused else [
-        FlaggedSource(i, i + 1 if i + 1 in cited_set else None, h.filename, h.page)
-        for i, h in enumerate(draft.hits) if h.flagged
-    ]
+    # The flagged passages the answer passed over (decision 13), under an answer AND under a refusal:
+    # "why no answer?" may be exactly that the matching page was left out.
+    flagged = left_out_notes(draft.left_out)
 
     # The claim check is slow too (a model), so it also runs BEFORE we borrow a connection.
     # It reads the exact text we save (its spans are offsets into it, for the underline) and the
@@ -229,6 +229,25 @@ def answer_question(
         )
 
     return ChatResult(message_id, parsed.text, parsed.refused, citations, standalone, check, flagged)
+
+
+def left_out_notes(left_out: list[SearchHit], k: int = DEFAULT_K) -> list[FlaggedSource]:
+    """The notes for the left-out passages (best first): one per (file, page), at most k.
+
+    The note names only a file and page, so two flagged chunks of one page would give two identical sentences:
+    the best-ranked one is kept. At most k notes (k = passages per answer): the Library already lists every
+    flagged page, so a long list here adds nothing (builder's calls, record). The model never saw these
+    passages, so none has an [n]; file and page come from OUR search result."""
+    notes: list[FlaggedSource] = []
+    seen: set[tuple[str, int]] = set()
+    for h in left_out:
+        if len(notes) == k:
+            break
+        if (h.filename, h.page) in seen:
+            continue
+        seen.add((h.filename, h.page))
+        notes.append(FlaggedSource(len(notes), None, h.filename, h.page))
+    return notes
 
 
 def _insert_flagged_sources(conn, message_id: uuid.UUID, flagged: list[FlaggedSource]) -> None:

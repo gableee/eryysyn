@@ -81,8 +81,9 @@ def _citation_json(n, chunk_id, document_id, filename, page, excerpt) -> dict:
 
 
 def _flagged_json(n, filename, page) -> dict:
-    """A passage shown to the model that was flagged at upload. n = its [n] if cited, else None
-    (the note then names the file and page). Copied with the answer: it stays after the document is deleted."""
+    """A matching passage flagged at upload and left out of the answer (decision 13): n is None, the note names
+    the file and page. A number in n = an answer saved before decision 13 that showed and cited it as [n].
+    Copied with the answer: it stays after the document is deleted."""
     return {"n": n, "filename": filename, "page": page}
 
 
