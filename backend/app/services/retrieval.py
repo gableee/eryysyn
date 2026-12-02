@@ -15,7 +15,7 @@ class SearchHit:
     document_id: uuid.UUID
     filename: str
     page: int
-    text: str
+    text: str | None   # None only in search_for_answer's left_out: those passages are never read, only named
     score: float  # cosine similarity: higher = closer. Compare ranks and gaps, not the raw number.
     # The chunk was flagged at upload (looks like instructions to an AI). False when clean OR not scanned:
     # "not scanned" gives no warning (and is never called clean to the student).
@@ -59,8 +59,8 @@ def search_for_answer(
     left_out = the flagged chunks that ranked above the k-th hit: the ones the answer passed over. A flagged
                chunk ranked below it would not have been used anyway, so it gets no note; neither does one
                whose score ties with the k-th hit's exactly (strict ">"). With fewer than k hits the whole
-               workspace was passed over, so every flagged chunk is in it. Each chunk is listed (the chat turns
-               them into notes: one per page, at most k, chat.left_out_notes).
+               workspace was passed over, so every flagged chunk counts. Listed as the chat's notes need them
+               (chat.left_out_notes): the best chunk per (file, page), at most DEFAULT_K pages, text None.
 
     Ranked list (U = unflagged, F = flagged), k = 2:   F1 U1 F2 U2 F3 U3   ->   hits [U1, U2], left_out [F1, F2]
 
@@ -84,17 +84,30 @@ def search_for_answer(
         ).fetchall()
         hits = [SearchHit(*row) for row in rows]
         # Flagged chunks that score higher than the k-th hit (the same expression as "score", so the comparison
-        # is exact). Fewer than k hits: no bound, every flagged chunk was passed over. No LIMIT, so the planner
-        # most likely skips the HNSW index (it is used for ORDER BY ... LIMIT) and reads the workspace's chunks
-        # through the workspace_id index, checking the flag on each: exact, but the cost grows with the
-        # workspace's size, not with the number of flags. A few ms at today's scale; not checked with EXPLAIN.
-        # If it ever matters: a partial index on chunks (workspace_id) where injection_flag (a migration).
+        # is exact). Fewer than k hits: no bound, every flagged chunk was passed over.
+        # Only what the notes need, so no chunk text. The notes (chat.left_out_notes) keep the best-ranked chunk
+        # per (file, page) and at most DEFAULT_K of them, best first. The query does the same: DISTINCT ON keeps
+        # each page's closest chunk, then the outer ORDER BY ... LIMIT DEFAULT_K keeps the closest pages. A row
+        # LIMIT alone would NOT be safe: one page can hold any number of flagged chunks, so "LIMIT n" rows could
+        # cut a page the notes would show. Per page, the limit equals the notes' own cap, so it cannot change them.
+        # The inner query has no LIMIT, so the planner most likely skips the HNSW index and reads the workspace's
+        # chunks through the workspace_id index, checking the flag on each: exact, but the cost grows with the
+        # workspace's size. A few ms at today's scale; not checked with EXPLAIN. If it ever matters: a partial
+        # index on chunks (workspace_id) where injection_flag (a migration).
         bound, params = "", [query_vector, workspace_id, EMBEDDING_MODEL]
         if hits and len(hits) >= k:
             bound = "and 1 - (c.embedding <=> %s::vector) > %s "
             params += [query_vector, hits[-1].score]
         rows = conn.execute(
-            select + "and c.injection_flag " + bound + "order by c.embedding <=> %s::vector",
-            (*params, query_vector),
+            "select id, document_id, filename, page, null, score, true from ("
+            "  select distinct on (d.filename, c.page) c.id, c.document_id, d.filename, c.page, "
+            "         1 - (c.embedding <=> %s::vector) as score, c.embedding <=> %s::vector as distance "
+            "  from chunks c join documents d on d.id = c.document_id "
+            "  where c.workspace_id = %s "          # the ownership wall: always present
+            "    and c.embedding_model = %s "
+            "    and c.injection_flag " + bound +
+            "  order by d.filename, c.page, distance"
+            ") best order by distance limit %s",
+            (query_vector, *params, DEFAULT_K),
         ).fetchall()
     return hits, [SearchHit(*row) for row in rows]

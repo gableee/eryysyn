@@ -17,7 +17,8 @@ def _vector_literal(vector: list[float]) -> str:
     return "[" + ",".join(f"{x:.8f}" for x in vector) + "]"
 
 
-# The five chunks.injection_* columns of a chunk that was NOT scanned (the detector failed): flag null, never "clean".
+# The five chunks.injection_* columns of a chunk that was NOT scanned (the detector failed, or only the rules ran
+# and found nothing): flag null, never "clean".
 NOT_SCANNED = (None, None, None, None, None)
 
 
@@ -44,25 +45,44 @@ def detect_injections(texts: list[str]) -> list[tuple]:
     (injection_flag, injection_score, injection_rule, injection_start, injection_end).
 
     Flagged: (True, score or None, rule or None, start, end) with the span to mark (the rule match, else the
-    highest-scoring sentence). Not flagged: (False, None, None, None, None). Never raises: if the detector
-    fails, every chunk is NOT_SCANNED and only the error type is logged (never chunk text).
+    highest-scoring sentence). Not flagged: (False, None, None, None, None). Never raises.
+
+    If the full scan fails (e.g. the classifier cannot load or score), the rules run alone: they need no model.
+    Their hits are still stored as flagged (so those passages are still left out of answers); every other chunk
+    is NOT_SCANNED, because the classifier never looked at it. If the rules fail too, every chunk is NOT_SCANNED.
+    Logs hold error type names and counts only (never chunk text).
     """
     try:
         flags = injection.scan(texts, injection.INJECTION_THRESHOLD, injection.INJECTION_USE_RULES)
         flags = injection.locate_spans(texts, flags)
         _check_flags(texts, flags)
     except Exception as exc:
-        log.warning("Injection scan failed (%s); %d chunks stored as not scanned", type(exc).__name__, len(texts))
-        return [NOT_SCANNED] * len(texts)
+        return _rules_only(texts, type(exc).__name__)
     return [
         (True, f.score, f.rule, f.start, f.end) if f is not None else (False, None, None, None, None)
         for f in flags
     ]
 
 
+def _rules_only(texts: list[str], first_error: str) -> list[tuple]:
+    """The fallback after a failed scan: rule hits flagged, the rest not scanned (see detect_injections)."""
+    try:
+        flags = injection.scan(texts, None, injection.INJECTION_USE_RULES)   # threshold None: no classifier
+        flags = injection.locate_spans(texts, flags)    # rule flags have a start, so no classifier call here
+        _check_flags(texts, flags)
+    except Exception as exc:
+        log.warning("Injection scan failed (%s), rules only failed too (%s); %d chunks stored as not scanned",
+                    first_error, type(exc).__name__, len(texts))
+        return [NOT_SCANNED] * len(texts)
+    flagged = sum(f is not None for f in flags)
+    log.warning("Injection scan failed (%s); rules only: %d of %d chunks flagged, the rest stored as not scanned",
+                first_error, flagged, len(texts))
+    return [(True, f.score, f.rule, f.start, f.end) if f is not None else NOT_SCANNED for f in flags]
+
+
 def index_document(document_id: uuid.UUID, workspace_id: uuid.UUID, pdf_bytes: bytes) -> None:
     """extract -> chunk -> embed + scan for injected instructions -> store. All or nothing: any error
-    leaves no chunks behind (a failed scan is not an error: the chunks are stored as not scanned).
+    leaves no chunks behind (a failed scan is not an error: rule hits are still stored, the rest as not scanned).
 
     Raises on failure. Callers decide what to do (the upload endpoint marks the document 'failed').
     """
@@ -72,7 +92,7 @@ def index_document(document_id: uuid.UUID, workspace_id: uuid.UUID, pdf_bytes: b
         raise ValueError("No extractable text (scanned PDF? OCR is not supported yet)")
 
     # The slow parts run BEFORE we open a transaction, so we don't hold a DB connection while embedding
-    # or scanning. The scan never fails the upload: on a detector failure the chunks are stored not scanned.
+    # or scanning. The scan never fails the upload: on a detector failure it falls back to the rules alone.
     texts = [c.text for c in chunks]
     vectors = embed_passages(texts)
     marks = detect_injections(texts)

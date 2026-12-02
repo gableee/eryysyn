@@ -164,3 +164,6 @@ backend/evals/docs/*
 
 # browser screenshots and logs from design reviews (scratch)
 .playwright-mcp/
+
+# Windows "downloaded from the internet" marks copied over by WSL (file:Zone.Identifier): they name the file
+*:Zone.Identifier

@@ -887,6 +887,38 @@ def test_not_scanned_chunks_are_used_as_before(env, flags):
     assert hits == search_chunks(uuid.UUID(ws), QUESTION, 5) and left_out == []
 
 
+def test_left_out_is_cut_to_what_the_notes_show_and_the_notes_stay_the_same(env):
+    """The left-out query keeps the best chunk per (file, page) and at most DEFAULT_K pages: exactly what
+    chat.left_out_notes shows. Here a page has several flagged chunks and more than DEFAULT_K chunks are flagged,
+    so both cuts are used, and the notes must equal the notes from every flagged chunk (the query before)."""
+    from math import inf
+
+    from app.services.retrieval import DEFAULT_K, search_chunks, search_for_answer
+    token, ws = env
+    long_page = " ".join(f"Line {i}: the stock market crash of 1929 hit bank number {i} hard." for i in range(25))
+    pages = [long_page] + [f"Page {i}: in 1929 the stock market fell, story number {i}." for i in range(7)]
+    up = client.post(f"/workspaces/{ws}/documents", headers=auth(token),
+                     files={"file": ("many-flags.pdf", make_pdf(*pages), "application/pdf")})
+    doc = up.json()["id"]
+    try:
+        assert up.json()["status"] == "indexed"
+        with pool.connection() as conn:
+            conn.execute("update chunks set injection_flag = true, injection_rule = 'note_to_ai', "
+                         "injection_start = 0, injection_end = 4 where document_id = %s", (doc,))
+        hits, left_out = search_for_answer(uuid.UUID(ws), QUESTION, DEFAULT_K)
+        # The query before this change: every flagged chunk above the k-th hit (all of them with fewer hits).
+        bound = hits[-1].score if len(hits) >= DEFAULT_K else -inf
+        every = [h for h in search_chunks(uuid.UUID(ws), QUESTION, 500) if h.flagged and h.score > bound]
+        assert len(every) > DEFAULT_K                                              # the LIMIT cuts rows here
+        assert len({(h.filename, h.page) for h in every}) < len(every)             # and a page has 2+ chunks
+        assert chat_service.left_out_notes(left_out) == chat_service.left_out_notes(every)
+        assert [(h.filename, h.page) for h in left_out] == [
+            (n.filename, n.page) for n in chat_service.left_out_notes(every)]
+        assert all(h.flagged and h.text is None for h in left_out)                # no chunk text read
+    finally:
+        client.delete(f"/documents/{doc}", headers=auth(token))
+
+
 def test_the_search_endpoint_still_returns_flagged_chunks(env, flags):
     from app.services.retrieval import search_chunks
     _, ws = env

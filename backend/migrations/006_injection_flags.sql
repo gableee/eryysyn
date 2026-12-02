@@ -6,6 +6,8 @@
 --
 -- chunks.injection_flag: true = flagged; false = scanned, not flagged; null = NOT scanned (the detector
 --   failed at upload, or the chunk was indexed before this migration). Null is never shown as "clean".
+--   (Comment added after the fix for a failed classifier: then only the rules ran; a rule hit is stored true and
+--   every other chunk null, since the classifier never looked at it.)
 -- chunks.injection_score: the classifier's P(injection) of a flagged chunk (a rule-flagged chunk keeps its
 --   score too, even below 0.5); null when not flagged, when the classifier was off, or when the chunk was too
 --   long to score. double precision, like migration 005's scores.
@@ -13,12 +15,14 @@
 -- chunks.injection_start/injection_end: the span of chunks.text the Reader marks (character offsets): the
 --   rule match, else the highest-scoring sentence. Both set or both null.
 --
--- message_flagged_sources: per answer, EVERY retrieved passage shown to the model whose chunk was flagged,
---   cited or not (decision 8: telling the model "don't cite this" must not hide the warning).
---   position = rank in the retrieved list (0 = the first = passage [1]); n = the [n] if the answer cites it,
---   else null, so n is always position + 1 when set. filename and page are copied (like message_citations)
---   and nothing links to the chunk or document, so the note stays after the document is deleted.
---   Refusals store none.
+-- message_flagged_sources: per answer (and per refusal), the flagged passages that matched the question and
+--   were LEFT OUT of the answer: never shown to the model (decision 13, since Task 11). One row per (file, page),
+--   at most k (app/services/chat.py left_out_notes).
+--   position = rank among these notes (0 = the best match). n = null: the passage was left out of the answer,
+--   so it has no [n]. (Comment updated after Task 11; the statements below are unchanged. Rows saved before
+--   Task 11, under decision 8, meant "shown to the model": position = rank in the retrieved list, n = the [n]
+--   if cited, else null.) filename and page are copied (like message_citations) and nothing links to the
+--   chunk or document, so the note stays after the document is deleted.
 -- The primary key (message_id, position) starts with message_id, so it also serves "the flagged sources of
 -- this message" and the "on delete cascade" from messages; no extra index.
 --
