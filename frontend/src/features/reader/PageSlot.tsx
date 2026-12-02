@@ -3,6 +3,7 @@ import { TextLayer, type PdfDocument } from './pdf'
 import { canvasDensity } from './canvasDensity'
 import { barFor } from './marginBars'
 import { findTextRanges, type TextRange } from './textMatch'
+import { READER_TAG } from '../chat/injectionCopy'
 import styles from './Reader.module.css'
 
 type Props = {
@@ -10,6 +11,8 @@ type Props = {
   /** sentences to mark on this page (`index` = position in the citation's list); `onMarked` reports which were
    *  found (and the first mark, to scroll to) */
   highlights: { index: number; text: string }[]
+  /** text on this page that looks like instructions to an AI: marked amber, with a tag */
+  flagged?: string[]
   /** the citation number shown in each margin bar's circle */
   label?: number
   onMarked?(n: number, found: { index: number; found: boolean }[], first: HTMLElement | null): void
@@ -20,7 +23,9 @@ type Props = {
  * `draw` is true: a canvas (the picture), the PDF.js text layer (invisible, selectable, read by screen readers),
  * and the marks layer: the margin bars of the marked sentences (later also pen and notes), positioned relative to the page.
  */
-export const PageSlot = memo(function PageSlot({ doc, n, scale, draw, width, height, highlights, label, onMarked }: Props) {
+const NO_FLAGS: string[] = []   // one stable empty list, so idle pages never redraw
+
+export const PageSlot = memo(function PageSlot({ doc, n, scale, draw, width, height, highlights, flagged = NO_FLAGS, label, onMarked }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const text = useRef<HTMLDivElement>(null)
   const marks = useRef<HTMLDivElement>(null)
@@ -67,11 +72,18 @@ export const PageSlot = memo(function PageSlot({ doc, n, scale, draw, width, hei
         const layer = new TextLayer({ textContentSource: await p.getTextContent(), container: textDiv, viewport })
         textLayer = layer
         await layer.render()
-        if (cancelled || highlights.length === 0) return
+        if (cancelled || (highlights.length === 0 && flagged.length === 0)) return
+        // the same matcher finds both kinds; flagged text gets negative indexes (-1, -2, ...) so it never mixes with evidence
         const found = highlights.map((h) => ({ index: h.index, ranges: findTextRanges(layer.textContentItemsStr, h.text) }))
-        const marked = markRanges(layer.textDivs, found)
-        if (marksDiv && slot) drawBars(marksDiv, slot, marked, label)
-        const first = [...marked.values()].flat().sort(documentOrder)[0] ?? null
+        const flags = flagged.map((text, i) => ({ index: -1 - i, ranges: findTextRanges(layer.textContentItemsStr, text) }))
+        const marked = markRanges(layer.textDivs, [...found, ...flags])
+        const evidence = new Map([...marked].filter(([i]) => i >= 0))
+        if (marksDiv && slot) {
+          drawBars(marksDiv, slot, evidence, label)
+          drawTags(marksDiv, slot, [...marked].filter(([i]) => i < 0).map(([, list]) => list))
+        }
+        if (highlights.length === 0) return
+        const first = [...evidence.values()].flat().sort(documentOrder)[0] ?? null
         onMarked?.(n, found.map((f) => ({ index: f.index, found: f.ranges.length > 0 })), first)
       } catch {
         // cancelled or closed: the next draw starts afresh
@@ -84,7 +96,7 @@ export const PageSlot = memo(function PageSlot({ doc, n, scale, draw, width, hei
       textDiv?.replaceChildren()
       marksDiv?.replaceChildren()
     }
-  }, [doc, n, scale, draw, highlights, label, onMarked])
+  }, [doc, n, scale, draw, highlights, flagged, label, onMarked])
 
   const style = { width, height, '--total-scale-factor': scale, '--scale-round-x': '1px', '--scale-round-y': '1px' } as CSSProperties
   return (
@@ -104,6 +116,23 @@ function markRanges(divs: HTMLElement[], perSentence: { index: number; ranges: T
   const marks = new Map<number, HTMLElement[]>()
   const byItem = new Map<number, { index: number; range: TextRange }[]>()
   for (const s of perSentence) for (const range of s.ranges) byItem.set(range.item, [...(byItem.get(range.item) ?? []), { index: s.index, range }])
+  // flagged text (negative index) wins where it overlaps evidence: the evidence keeps only the parts outside the flags.
+  // Evidence left with nothing is "covered": the flag mark that covers it also answers to its index (data-sentence),
+  // so its margin bar, the scroll to it and the jump to it still work.
+  const covers = new Map<TextRange, number[]>()   // flag range -> evidence indexes it fully covers
+  for (const [item, list] of byItem) {
+    const flags = list.filter((e) => e.index < 0).map((e) => e.range)
+    if (flags.length === 0) continue
+    const kept = list.flatMap((e) => {
+      if (e.index < 0) return [e]
+      let pieces = [e.range]
+      for (const f of flags) pieces = pieces.flatMap((r) => (f.end <= r.start || f.start >= r.end ? [r]
+        : [...(r.start < f.start ? [{ ...r, end: f.start }] : []), ...(f.end < r.end ? [{ ...r, start: f.end }] : [])]))
+      if (pieces.length === 0) for (const f of flags) if (f.end > e.range.start && f.start < e.range.end) covers.set(f, [...(covers.get(f) ?? []), e.index])
+      return pieces.map((range) => ({ index: e.index, range }))
+    })
+    byItem.set(item, kept)
+  }
   for (const [item, list] of [...byItem].sort((a, b) => a[0] - b[0])) {
     const div = divs[item]
     if (!div) continue
@@ -114,11 +143,18 @@ function markRanges(divs: HTMLElement[], perSentence: { index: number; ranges: T
       if (r.start < at) continue                                  // overlapping matches: keep the first
       if (r.start > at) parts.push(document.createTextNode(text.slice(at, r.start)))
       const mark = document.createElement('mark')
-      mark.className = styles.pageMark
-      mark.dataset.sentence = String(index)
+      if (index < 0) {
+        mark.className = styles.flagMark
+        mark.dataset.flag = ''
+        const covered = covers.get(r)
+        if (covered) mark.dataset.sentence = covered.join(' ')   // a space-separated list: PdfView matches with ~=
+      } else {
+        mark.className = styles.pageMark
+        mark.dataset.sentence = String(index)
+      }
       mark.textContent = text.slice(r.start, r.end)
       parts.push(mark)
-      marks.set(index, [...(marks.get(index) ?? []), mark])
+      for (const key of index < 0 ? [index, ...(covers.get(r) ?? [])] : [index]) marks.set(key, [...(marks.get(key) ?? []), mark])
       at = r.end
     }
     if (at < text.length) parts.push(document.createTextNode(text.slice(at)))
@@ -150,5 +186,19 @@ function drawBars(layer: HTMLElement, slot: HTMLElement, marks: Map<number, HTML
       div.append(num)
     }
     layer.append(div)
+  }
+}
+
+/** One tag of real text (read by screen readers) above the first mark of each flagged passage. Rebuilt on every draw. */
+function drawTags(layer: HTMLElement, slot: HTMLElement, passages: HTMLElement[][]) {
+  const origin = slot.getBoundingClientRect()
+  for (const list of passages) {
+    const r = list[0].getBoundingClientRect()
+    const tag = document.createElement('span')
+    tag.className = styles.flagTag
+    tag.dataset.flagTag = ''
+    tag.textContent = READER_TAG
+    tag.style.cssText = `top:${r.top - origin.top}px;left:${Math.max(0, r.left - origin.left)}px`
+    layer.append(tag)
   }
 }

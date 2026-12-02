@@ -56,6 +56,21 @@ describe.each([
   })
 })
 
+describe("the Reader's fixed amber (PDF pages are white in both themes)", () => {
+  const css = readFileSync(resolve(process.cwd(), 'src/features/reader/Reader.module.css'), 'utf8')
+  const light = block('html[data-mode="light"]')
+  it('uses the light --warn on --warn-soft for the tag, and that pair has AA contrast', () => {
+    const tag = css.slice(css.indexOf('.flagTag'))
+    expect(tag).toContain(`background: ${light['--warn-soft']}`)
+    expect(tag).toContain(`color: ${light['--warn']}`)
+    expect(contrast(light['--warn'], light['--warn-soft'])).toBeGreaterThanOrEqual(4.5)
+  })
+  it('the mark underline is the light --warn, readable on white', () => {
+    expect(css.slice(css.indexOf('.flagMark'))).toContain(light['--warn'])
+    expect(contrast(light['--warn'], '#FFFFFF')).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
 describe('base.css', () => {
   it('lets long words wrap instead of overflowing', () => {
     expect(base).toContain('overflow-wrap: anywhere')

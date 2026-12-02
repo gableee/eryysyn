@@ -13,6 +13,8 @@ import { ReadingStrip } from './ReadingStrip'
 import { ReaderPanel, type PanelTab } from './ReaderPanel'
 import { useReaderLayout } from './useReaderLayout'
 
+const NO_FLAGGED: { page: number; text: string }[] = []   // one stable empty list, so the PDF view never redraws for it
+
 export type ReaderBack = { to: string; label: 'Back to chat' | 'Back to Library' }
 
 type Props = {
@@ -143,7 +145,7 @@ export function ReaderPage({ documentId, filename, page, highlights, label, sour
       message={typeof navigator !== 'undefined' && navigator.onLine === false ? "Can't reach the server" : "This PDF couldn't be loaded."} />
   } else {
     body = (
-      <PdfView ref={pdf} key={documentId} label={label} onTap={onTap} url={file.data.url} page={page} highlights={highlights} fit={layout === 'phone' ? 'column' : 'width'}
+      <PdfView ref={pdf} key={documentId} label={label} onTap={onTap} url={file.data.url} page={page} highlights={highlights} flagged={file.data.flagged ?? NO_FLAGGED} fit={layout === 'phone' ? 'column' : 'width'}
         onPageChange={(p, total, jumped) => { setPosition({ page: p, total }); if (jumped) setJumpNote(`Page ${p} of ${total}.`) }}
         onExpired={onExpired} onBroken={() => setBroken(true)} onFailed={() => setFailed(true)}
         onMarks={(found, total) => setMissing({ for: highlights, found: found.length, total, marks: found })}

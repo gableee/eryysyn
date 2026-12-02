@@ -34,7 +34,11 @@ export interface ChatMessage {
   search_question: string | null   // user messages: what was searched (null on answers and old messages)
   citations: Citation[]
   check: AnswerCheck | null        // null = not checked: questions, refusals, answers saved before the checker
+  flagged_sources?: FlaggedSource[]   // passages the model saw that look like instructions to an AI (absent/[] = none)
 }
+
+/** A passage that looks like instructions to an AI. n = its [n] in this answer, null = shown to the model but not cited. */
+export interface FlaggedSource { n: number | null; filename: string; page: number }
 
 export interface ConversationSummary { id: string; title: string | null; created_at: string }
 export interface ConversationDetail extends ConversationSummary { instructions: string; messages: ChatMessage[] }
@@ -46,4 +50,5 @@ export interface SendResult {
   search_question: string
   citations: Citation[]
   check: AnswerCheck | null
+  flagged_sources?: FlaggedSource[]
 }

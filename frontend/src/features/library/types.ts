@@ -6,6 +6,7 @@ export interface LibraryDocument {
   filename: string
   status: DocumentStatus
   created_at: string
+  flagged_pages?: number[] | null   // null = not scanned, [] = scanned and nothing flagged: both show nothing
 }
 
 /** A row that exists only in the browser while its upload request runs. */

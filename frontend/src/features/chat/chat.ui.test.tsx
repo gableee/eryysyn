@@ -21,6 +21,29 @@ const answer = (content: string, citations: Citation[] = [cite(1)], extra: Parti
 
 afterEach(() => vi.useRealTimers())
 
+describe('AnswerMessage: text that looks like instructions to an AI', () => {
+  const NOTE = 'contains text that looks like instructions to an AI. Check the answer against the source.'
+  it('one note per flagged source, in the order given, as real text', () => {
+    const msg = answer('The maker is liable [1].', [cite(1)], { flagged_sources: [
+      { n: 2, filename: 'ethics.pdf', page: 7 }, { n: null, filename: 'ethics.pdf', page: 9 },
+    ] })
+    const { container } = render(<AnswerMessage message={msg} onSelectCitation={vi.fn()} />)
+    const a = screen.getByText(`Passage [2] ${NOTE}`)
+    const b = screen.getByText(`A source used for this answer (ethics.pdf, page 9) ${NOTE}`)
+    expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(a.className).toMatch(/checkNote/)
+    expect(container.querySelector('[aria-hidden="true"]')?.textContent).not.toContain('instructions')
+  })
+  it('shows nothing for an empty list', () => {
+    const { container } = render(<AnswerMessage message={answer('The maker is liable [1].', [cite(1)], { flagged_sources: [] })} onSelectCitation={vi.fn()} />)
+    expect(container).not.toHaveTextContent('instructions to an AI')
+  })
+  it('shows nothing when the field is absent (an old message)', () => {
+    const { container } = render(<AnswerMessage message={answer('The maker is liable [1].')} onSelectCitation={vi.fn()} />)   // the fixture has no such field
+    expect(container).not.toHaveTextContent('instructions to an AI')
+  })
+})
+
 describe('AnswerMessage', () => {
   it('model output is shown as text: no script, image or link is ever created', () => {
     const evil = '<script>alert(1)</script> <img src=x onerror=alert(1)> see https://free-grades.example.com [1]'

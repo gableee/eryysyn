@@ -4,6 +4,7 @@ import { CitationMarker } from './CitationMarker'
 import { ClaimWarning } from './ClaimWarning'
 import { NOT_CHECKED, summaryText, UNCONFIRMED_NOTE } from './checkCopy'
 import { unconfirmedSpans, type UnconfirmedSpan } from './claimSpans'
+import { DATAMARKED, sourceNote } from './injectionCopy'
 import { parseCitations, type Segment } from './parseCitations'
 import type { ChatMessage } from './types'
 
@@ -44,6 +45,9 @@ export function AnswerMessage({ message, onSelectCitation, activeN }: Props) {
       {unconfirmed > 0 && (
         <p className={styles.checkNote}><span className={styles.flagIcon} aria-hidden="true">!</span>{summaryText(unconfirmed)}</p>
       )}
+      {(message.flagged_sources ?? []).map((s, i) => (
+        <p key={i} className={styles.checkNote}><span className={styles.flagIcon} aria-hidden="true">!</span>{sourceNote(s, DATAMARKED)}</p>
+      ))}
       {check?.state === 'failed' && <p className={styles.hint}>{NOT_CHECKED}</p>}
     </div>
   )

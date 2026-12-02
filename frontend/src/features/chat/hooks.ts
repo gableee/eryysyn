@@ -52,7 +52,7 @@ export function useSend() {
       const added: ChatMessage[] = [
         { id: `local-q-${r.message_id}`, role: 'user', content: question, refused: false, created_at: now, search_question: r.search_question, citations: [], check: null },
         { id: r.message_id, role: 'assistant', content: r.answer, refused: r.refused, created_at: now, search_question: null, citations: r.citations,
-          check: r.check ?? null },   // ?? null: a backend from before the checker sends no check
+          check: r.check ?? null, flagged_sources: r.flagged_sources ?? [] },   // ?? null: a backend from before the checker sends no check
       ]
       queryClient.setQueryData<ConversationDetail>(conversationKey(conversationId),
         // the backend names the chat after its first question in the same save: show it at once

@@ -68,6 +68,7 @@
   .title { flex: 1 1 100%; }
   .addedLabel { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
   .actions { margin-left: auto; }
+  .flagNote { flex: 1 1 100%; }   /* flex-wrap row: the note takes its own line */
 }
 
 .page {   /* one width in every state, centred like the chat column: nothing jumps when you switch pages */
@@ -88,3 +89,14 @@
 @keyframes shimmer { to { background-position: -200% 0; } }
 .uploadButton .choose { gap: 8px; }
 .uploadButton:focus-within .choose { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* a document with text that looks like instructions to an AI: its own full-width line, --warn on --warn-soft (contrast tested), full 1px border, no side stripe */
+.flagNote {
+  grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); border-radius: var(--r-s);
+  background: var(--warn-soft); color: var(--warn); font-size: var(--t-14); line-height: 1.5;
+}
+.flagMark {
+  flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-top: 1px;
+  border-radius: 50%; border: 1px solid var(--warn); font-size: var(--t-12); font-weight: 700; line-height: 1;
+}
