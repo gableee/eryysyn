@@ -91,6 +91,29 @@ A study tool that a document can steer gives the student wrong answers that look
     moved after the result, and written down as such.** A warning means something; no warning never means safe (about
     6 in 10 attacks are missed, mostly disguised "update/errata" pages).
 
+### After the test in the app (owner, 2026-12-02)
+
+The real-stack test (record, "In the app") showed both models still repeat the planted value of a FLAGGED passage
+("six chambers"): a warning alone does not prevent anything.
+
+13. **Flagged passages are left out of answers (owner chose option 2).** A passage whose chunk is flagged is never sent
+    to the model; the next unflagged passages fill its place (the model still sees up to k passages). The flagged text
+    stays in the document: the Library and Reader still show it with the warning. Under the answer (and under a
+    refusal, so "why no answer?" is explained) one note per flagged passage that ranked among the passages the answer
+    would have used: `A matching passage (heart-demo.pdf, page 2) contains text that looks like instructions to an AI,
+    so it was left out of this answer. Check that page yourself.` Cost accepted: a falsely flagged page (about 1 in 430
+    of the owner's pages; the page-4 worksheet of the demo) never reaches an answer. Not-scanned chunks (null) are
+    used as before. Unflagged attacks (the fake errata page) are not affected: that hole stays open (backlog: a rule so
+    an "update/errata" passage is never a disagreeing side, with new held-out tests).
+14. **Reader tag placement fixed on this branch (owner).** The tag never covers text and never leaves the page; for a
+    rule hit the whole sentence containing the match is marked amber (not only the matched words); a screen reader
+    hears the tag with the marked text, not after the whole page.
+
+Builder's calls for 13-14 (owner may correct): the note's wording above; no new migration (rows in
+`message_flagged_sources` with `n = null` now mean "left out"; there is no real data yet, only test rows, so the old
+"shown to the model" meaning has nothing to migrate); `POST /workspaces/{id}/search` (developer endpoint) keeps
+returning flagged chunks, marked as such.
+
 ### Builder's calls (made while writing up, owner may correct)
 
 - **Datamarking marks every passage**, not only flagged ones: prevention must not depend on detection catching the
