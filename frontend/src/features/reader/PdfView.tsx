@@ -12,6 +12,8 @@ export type PdfViewProps = {
   url: string
   page: number
   highlights: string[]
+  /** text that looks like instructions to an AI, by page: marked amber with a tag (separate from the evidence marks) */
+  flagged?: { page: number; text: string }[]
   /** the citation number shown in the margin bar beside each marked sentence */
   label?: number
   /** jumped: opened, a key, or a new ?page= (worth announcing); false while scrolling (not announced) */
@@ -44,6 +46,8 @@ const PAD = 16                            // .pages padding on each side; the si
 const WIDE = 1000                         // zoom buttons only where there is room (touch screens pinch instead)
 const MAX_ZOOM = ZOOMS[ZOOMS.length - 1]  // 4 times the opening scale
 const TAP = { move: 10, ms: 300 }         // a tap moves less than this and lifts sooner than this
+const NO_FLAGGED: { page: number; text: string }[] = []
+const NO_TEXTS: string[] = []
 const NONE: { index: number; text: string }[] = []                 // one stable empty list, so idle pages never redraw
 /** how a mark is scrolled to: to the middle, up and down only; `nearest` leaves the sideways scroll alone when the
  *  mark is already in view (the default, written out because the column fit depends on it) */
@@ -61,7 +65,7 @@ type Place = { n: number; scroll: { left: number; top: number }; focus: { x: num
  * The whole PDF in one scroll column, opened at `page`. Every page has a slot of the right size, but only the
  * visible page and its neighbours are drawn, so a 340-page file stays light. Keys: PageUp/PageDown, ←/→, Home/End.
  */
-export function PdfView({ url, page, highlights, label, onPageChange, onExpired, onBroken, onFailed, onMarks, onMarksShown, fit: fitMode = 'width', onTap, ref }: PdfViewProps) {
+export function PdfView({ url, page, highlights, flagged = NO_FLAGGED, label, onPageChange, onExpired, onBroken, onFailed, onMarks, onMarksShown, fit: fitMode = 'width', onTap, ref }: PdfViewProps) {
   const [doc, setDoc] = useState<PdfDocument | null>(null)
   const [base, setBase] = useState({ width: 612, height: 792 })   // page 1 at scale 1 (US Letter until known)
   const [visible, setVisible] = useState(1)
@@ -222,6 +226,11 @@ export function PdfView({ url, page, highlights, label, onPageChange, onExpired,
   }, [scale, doc])
 
   const cited = doc && highlights.length > 0 ? clampPage(String(page), doc.numPages) : 0
+  const flaggedByPage = useMemo(() => {
+    const m = new Map<number, string[]>()
+    for (const f of flagged) m.set(f.page, [...(m.get(f.page) ?? []), f.text])
+    return m
+  }, [flagged])
   const citedSentences = useMemo(() => highlights.map((text, index) => ({ index, text })), [highlights])
   const onMarked = useCallback((n: number, found: { index: number; found: boolean }[], first: HTMLElement | null) => {
     if (marked.current.for !== highlights) marked.current = fresh(highlights)
@@ -250,7 +259,7 @@ export function PdfView({ url, page, highlights, label, onPageChange, onExpired,
     const waiting = marked.current.waiting
     if (waiting && waiting.page === n) {
       marked.current.waiting = null
-      region.current?.querySelector<HTMLElement>(`mark[data-sentence="${waiting.index}"]`)?.scrollIntoView?.(TO_MARK)
+      region.current?.querySelector<HTMLElement>(`mark[data-sentence~="${waiting.index}"]`)?.scrollIntoView?.(TO_MARK)
     }
   }, [cited, highlights, doc])
 
@@ -268,7 +277,7 @@ export function PdfView({ url, page, highlights, label, onPageChange, onExpired,
     showSentence(index: number) {
       marked.current.waiting = null                 // a new request replaces any earlier wait, even one that finds nothing
       if (!doc) return                              // nothing is drawn: no redraw will come to end a wait
-      const mark = region.current?.querySelector<HTMLElement>(`mark[data-sentence="${index}"]`)
+      const mark = region.current?.querySelector<HTMLElement>(`mark[data-sentence~="${index}"]`)
       if (mark) { mark.scrollIntoView?.(TO_MARK); return }
       // its page is not drawn: go there like a key press would, and scroll once the mark appears
       const page = marked.current.all.find((f) => f.index === index)?.page
@@ -365,6 +374,7 @@ export function PdfView({ url, page, highlights, label, onPageChange, onExpired,
         <div ref={sheet} className={styles.sheet}>
           {doc && Array.from({ length: doc.numPages }, (_, i) => i + 1).map((n) => (
             <PageSlot key={n} doc={doc} n={n} scale={scale} draw={draw.has(n)} onMarked={onMarked} label={label}
+              flagged={flaggedByPage.get(n) ?? NO_TEXTS}
               highlights={n === cited ? citedSentences : spill && n === spill.page ? spill.sentences : NONE}
               width={Math.floor(base.width * scale)} height={Math.floor(base.height * scale)} />
           ))}

@@ -23,11 +23,11 @@ from transformers import (
     AutoConfig,
     AutoModelForSeq2SeqLM,
     AutoModelForSequenceClassification,
-    AutoTokenizer,
     T5ForTokenClassification,
 )
 
-from app.rag.models import load_pinned  # pinned commit, local cache first (no network on a warm load)
+# pinned commit, local cache first (no network on a warm load); tokenizers are never silently empty
+from app.rag.models import load_pinned, load_pinned_tokenizer
 
 MAX_TOKENS = 512  # all four were trained on inputs of at most 512 tokens
 BATCH_SIZE = 16
@@ -100,9 +100,9 @@ def _device_and_dtype(name: str) -> tuple[torch.device, torch.dtype]:
 @lru_cache(maxsize=None)
 def _load_tokenizer(name: str):
     if name == "hhem-2.1-open":
-        return load_pinned(AutoTokenizer.from_pretrained, HHEM_BASE.repo, revision=HHEM_BASE.revision)
+        return load_pinned_tokenizer(HHEM_BASE.repo, revision=HHEM_BASE.revision)
     spec = CHECKERS[name]
-    return load_pinned(AutoTokenizer.from_pretrained, spec.repo, revision=spec.revision, use_fast=True)
+    return load_pinned_tokenizer(spec.repo, revision=spec.revision, use_fast=True)
 
 
 @lru_cache(maxsize=None)

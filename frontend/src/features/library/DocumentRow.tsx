@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { Button } from '../../shared/ui/Button'
 import { InlineConfirm } from '../../shared/ui/InlineConfirm'
 import { readerPath } from '../../shared/readerPath'
+import { pagesText } from '../chat/injectionCopy'
 import { formatAdded } from './formatAdded'
 import styles from './Library.module.css'
 import type { LibraryDocument, UploadingDocument } from './types'
@@ -54,6 +55,9 @@ export function DocumentRow({ doc, onRetry, onDelete, busy = false }: Props) {
             onClick={() => setConfirming(true)}><Trash2 size={18} aria-hidden="true" /></Button>
         )}
       </span>
+      {'flagged_pages' in doc && doc.flagged_pages && doc.flagged_pages.length > 0 && (
+        <p className={styles.flagNote}><span className={styles.flagMark} aria-hidden="true">!</span>{pagesText(doc.flagged_pages)}</p>
+      )}
     </motion.li>
   )
 }

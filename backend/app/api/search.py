@@ -39,6 +39,9 @@ def search(
             "page": h.page,
             "score": round(h.score, 4),
             "text": h.text,
+            # Flagged at upload (looks like instructions to an AI). This developer endpoint still returns such
+            # chunks, marked; answers leave them out. False = clean OR not scanned (as in SearchHit).
+            "flagged": h.flagged,
         }
         for h in hits
     ]

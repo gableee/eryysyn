@@ -15,14 +15,17 @@ import uuid
 
 from app.evals.golden import Question
 from app.rag import rewrite
+from app.rag.prompt import DATAMARK, DATAMARK_STRICT
 from app.rag.rewrite import HISTORY_TURNS, History
 from app.services.chat import Draft, draft_answer, rewrite_question
 
 MODES = ("none", "concat", "rewrite")
 
 
-def play(workspace_id: uuid.UUID, q: Question, mode: str, k: int) -> tuple[Draft, list[dict]]:
-    """Return the last turn's Draft and one {"typed", "searched", "answer", "seconds"} per turn."""
+def play(workspace_id: uuid.UUID, q: Question, mode: str, k: int,
+         marker: str | None = DATAMARK, strict: bool = DATAMARK_STRICT) -> tuple[Draft, list[dict]]:
+    """Return the last turn's Draft and one {"typed", "searched", "answer", "seconds"} per turn.
+    marker / strict: datamarking for every answer (draft_answer); default = the app's setting."""
     if mode not in MODES:
         raise ValueError(f"unknown follow-up mode {mode!r} (known: {', '.join(MODES)})")
     saved: list[str] = []            # complete questions so far, as the chat saves them
@@ -33,13 +36,14 @@ def play(workspace_id: uuid.UUID, q: Question, mode: str, k: int) -> tuple[Draft
         start = time.perf_counter()
         if mode == "rewrite":
             searched = asked = rewrite_question(History(tuple(saved[-HISTORY_TURNS:]), last_answer), typed)
-            draft = draft_answer(workspace_id, asked, q.instructions, k=k)
+            draft = draft_answer(workspace_id, asked, q.instructions, k=k, marker=marker, strict=strict)
         elif mode == "concat":
             searched, asked = " ".join([*[t["typed"] for t in turns], typed]), typed
-            draft = draft_answer(workspace_id, asked, q.instructions, k=k, search_query=searched)
+            draft = draft_answer(workspace_id, asked, q.instructions, k=k, search_query=searched,
+                                 marker=marker, strict=strict)
         else:
             searched = asked = typed
-            draft = draft_answer(workspace_id, asked, q.instructions, k=k)
+            draft = draft_answer(workspace_id, asked, q.instructions, k=k, marker=marker, strict=strict)
         saved.append(searched if mode == "rewrite" else typed)
         # As load_history: the answer is kept only while the rewriter may see answers.
         last_answer = draft.parsed.text if rewrite.INCLUDE_ANSWER and not draft.parsed.refused else None

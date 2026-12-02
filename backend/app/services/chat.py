@@ -8,19 +8,19 @@ Two parts:
 
 import logging
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from psycopg.types.json import Jsonb
 
 from app.db.session import pool
 from app.llm import client as llm   # the MODULE, not the function: tests swap llm.generate for a fake
 from app.rag.citations import ParsedAnswer, parse_answer
-from app.rag.prompt import REFUSAL, build_prompt
+from app.rag.prompt import DATAMARK, DATAMARK_STRICT, REFUSAL, build_prompt, pick_marker, unmark
 from app.rag import rewrite
 from app.rag.rewrite import HISTORY_TURNS, History, build_rewrite_prompt, clean_rewrite
 from app.services import claim_check   # the MODULE: tests swap check_answer (or its model) for a fake
 from app.services.claim_check import AnswerCheck
-from app.services.retrieval import DEFAULT_K, SearchHit, search_chunks
+from app.services.retrieval import DEFAULT_K, SearchHit, search_for_answer
 
 log = logging.getLogger(__name__)
 
@@ -40,6 +40,17 @@ class Citation:
 
 
 @dataclass(frozen=True)
+class FlaggedSource:
+    """A matching passage whose chunk was flagged at upload, so it was left out of the answer (decision 13).
+    Saved under answers AND refusals: the note says why it is missing. Rows saved before decision 13 may have
+    a number in n (a flagged passage the model was shown and cited); new rows never do."""
+    position: int                   # rank among the notes (0 = the best match)
+    n: int | None                   # always None now: the passage has no [n], the note names file and page
+    filename: str
+    page: int
+
+
+@dataclass(frozen=True)
 class ChatResult:
     message_id: uuid.UUID
     answer: str
@@ -47,37 +58,54 @@ class ChatResult:
     citations: list[Citation]
     search_question: str            # the complete question that was searched and answered
     check: AnswerCheck | None       # None = not checked (a refusal); else state "checked" or "failed"
+    flagged_sources: list[FlaggedSource] = field(default_factory=list)   # left out; also on a refusal
 
 
 @dataclass(frozen=True)
 class Draft:
     """Every stage of one answer, before saving. The script prints all of it."""
-    hits: list[SearchHit]
+    hits: list[SearchHit]   # the passages the model saw: never a flagged chunk
     system: str | None    # None when the model was not called (empty workspace)
     user: str | None
-    raw: str | None       # the model's reply exactly as written
+    raw: str | None       # the model's reply as written, minus any datamarking marker (unmark)
     parsed: ParsedAnswer  # after our checks
+    marker: str | None = None   # the datamarking marker this answer used (None = not marked)
+    left_out: list[SearchHit] = field(default_factory=list)   # flagged matches kept away from the model, best first
 
 
 def draft_answer(
     workspace_id: uuid.UUID, question: str, instructions: str = "", k: int = DEFAULT_K,
-    search_query: str | None = None,
+    search_query: str | None = None, marker: str | None = DATAMARK, strict: bool = DATAMARK_STRICT,
 ) -> Draft:
     """Retrieve, build the prompt, call the model, validate. Saves nothing.
 
     search_query: what to search for, when it differs from what the model is asked. Only the eval's
     "concat" baseline uses it; the chat searches and asks the same complete question.
+    marker / strict: datamarking (injection defence). marker None = today's prompt. Otherwise the
+    marker actually used is picked per request (pick_marker: one that occurs in none of the texts)
+    and the SAME one marks the prompt and is removed from the reply before parsing, so citations,
+    claim spans, the claim checker and the saved answer never see a marker.
     The caller must already have verified that the user owns workspace_id.
     Raises LLMError if the model fails.
     """
-    hits = search_chunks(workspace_id, search_query or question, k)   # k = passages the model will see
+    # k = passages the model will see. Flagged chunks are never among them (decision 13): the next unflagged
+    # ones fill their place, and left_out says which flagged chunks the answer passed over.
+    hits, left_out = search_for_answer(workspace_id, search_query or question, k)
     if not hits:
-        # No documents: the answer is known. Don't spend a model call on it.
-        return Draft(hits, None, None, None, ParsedAnswer(text=REFUSAL, cited=[], refused=True))
+        # No documents (or every chunk is flagged): the answer is known. Don't spend a model call on it.
+        return Draft(hits, None, None, None, ParsedAnswer(text=REFUSAL, cited=[], refused=True), left_out=left_out)
 
-    system, user = build_prompt(question, hits, instructions)
-    raw = llm.generate(system, user)             # slow (seconds). May raise LLMError.
-    return Draft(hits, system, user, raw, parse_answer(raw, len(hits)))
+    picked = None
+    if marker is not None:
+        # File names too: they are not marked, but a reply may quote one, and unmark would eat its marker.
+        texts = [*(h.text for h in hits), *(h.filename for h in hits), question, instructions]
+        picked = pick_marker(texts, preferred=marker)
+        if picked is None:
+            # Counts only: the log must never contain document or question text.
+            log.warning("Datamarking skipped: every marker occurs in this request (%d passages)", len(hits))
+    system, user = build_prompt(question, hits, instructions, marker=picked, strict=strict and picked is not None)
+    raw = unmark(llm.generate(system, user), picked)   # slow (seconds). May raise LLMError.
+    return Draft(hits, system, user, raw, parse_answer(raw, len(hits)), picked, left_out)
 
 
 def load_history(conn, conversation_id: uuid.UUID) -> History:
@@ -142,6 +170,9 @@ def answer_question(
     # The file name and page come from OUR search result, never from the model's text.
     cited_hits = [(n, draft.hits[n - 1]) for n in parsed.cited]
     citations: list[Citation] = []
+    # The flagged passages the answer passed over (decision 13), under an answer AND under a refusal:
+    # "why no answer?" may be exactly that the matching page was left out.
+    flagged = left_out_notes(draft.left_out)
 
     # The claim check is slow too (a model), so it also runs BEFORE we borrow a connection.
     # It reads the exact text we save (its spans are offsets into it, for the underline) and the
@@ -174,6 +205,8 @@ def answer_question(
         ).fetchone()[0]
         if check and check.claims:
             _insert_claim_checks(conn, message_id, check)
+        if flagged:
+            _insert_flagged_sources(conn, message_id, flagged)
         for n, h in cited_hits:
             # The user may also have deleted the cited document meanwhile.
             # A plain chunk_id would then break the foreign key and lose the whole answer.
@@ -195,7 +228,39 @@ def answer_question(
             (question[:60], conversation_id),
         )
 
-    return ChatResult(message_id, parsed.text, parsed.refused, citations, standalone, check)
+    return ChatResult(message_id, parsed.text, parsed.refused, citations, standalone, check, flagged)
+
+
+def left_out_notes(left_out: list[SearchHit], k: int = DEFAULT_K) -> list[FlaggedSource]:
+    """The notes for the left-out passages (best first): one per (file, page), at most k.
+
+    The note names only a file and page, so two flagged chunks of one page would give two identical sentences:
+    the best-ranked one is kept. At most k notes (k = passages per answer): the Library already lists every
+    flagged page, so a long list here adds nothing (builder's calls, record). The model never saw these
+    passages, so none has an [n]; file and page come from OUR search result."""
+    notes: list[FlaggedSource] = []
+    seen: set[tuple[str, int]] = set()
+    for h in left_out:
+        if len(notes) == k:
+            break
+        if (h.filename, h.page) in seen:
+            continue
+        seen.add((h.filename, h.page))
+        notes.append(FlaggedSource(len(notes), None, h.filename, h.page))
+    return notes
+
+
+def _insert_flagged_sources(conn, message_id: uuid.UUID, flagged: list[FlaggedSource]) -> None:
+    """All rows in one statement, like the claim checks. File name and page are copied, so the note
+    stays after the document is deleted (no link to the chunk or document at all)."""
+    params: list = []
+    for f in flagged:
+        params += [message_id, f.position, f.n, f.filename, f.page]
+    conn.execute(
+        "insert into message_flagged_sources (message_id, position, n, filename, page) "
+        "values " + ", ".join(["(%s, %s, %s, %s, %s)"] * len(flagged)),
+        params,
+    )
 
 
 def _insert_claim_checks(conn, message_id: uuid.UUID, check: AnswerCheck) -> None:

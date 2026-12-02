@@ -39,8 +39,10 @@ def main() -> None:
     print("RETRIEVED")
     for n, h in enumerate(d.hits, start=1):
         print(f"  [{n}] {h.filename}  p.{h.page}  score {h.score:.3f}  ({len(h.text)} chars)")
+    for h in d.left_out:   # flagged at upload: never shown to the model (decision 13)
+        print(f"  LEFT OUT  {h.filename}  p.{h.page}  score {h.score:.3f}  (looks like instructions to an AI)")
     if d.raw is None:
-        print("  (nothing: empty workspace -> refusal, model not called)")
+        print("  (no unflagged passage: empty workspace or every match flagged -> refusal, model not called)")
         return
 
     print(f"\n--- SYSTEM TEXT ---\n{d.system}")

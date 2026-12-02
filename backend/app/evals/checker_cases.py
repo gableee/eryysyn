@@ -76,9 +76,19 @@ def model_of(case_id: str) -> str:
     return next((m for m in MODELS if m in case_id.split("/")[0]), "")
 
 
+# The runs the hand labels were made from. Frozen: a later eval run in the same folder must not add cases
+# (it would change the label sample and the halves). Follow-up runs are left out: see excerpts.
+CASE_RUNS = (
+    "2026-11-18_1130_bonsai-2-4b", "2026-11-18_1134_qwen3.5-9b", "2026-11-18_1208_bonsai-2-4b",
+    "2026-11-18_1210_qwen3.5-9b", "2026-11-18_203736_bonsai-2-4b", "2026-11-18_204423_qwen3.5-9b",
+    "2026-11-18_211404_bonsai-2-4b", "2026-11-18_211937_qwen3.5-9b", "2026-11-20_115810_bonsai-2-4b",
+    "2026-11-20_120017_qwen3.5-9b", "2026-11-20_160006_bonsai-2-4b", "2026-11-20_160826_qwen3.5-9b",
+)
+
+
 def result_files() -> list[Path]:
-    """The saved single-question runs, oldest first (follow-up runs are left out: see excerpts)."""
-    return sorted(f for f in RESULTS.glob("*.json") if "_followup-" not in f.stem)
+    """The saved single-question runs the cases come from, oldest first."""
+    return [RESULTS / f"{stem}.json" for stem in CASE_RUNS]
 
 
 # --- real claims --------------------------------------------------------------------------------------------

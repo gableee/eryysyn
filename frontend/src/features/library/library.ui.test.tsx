@@ -35,6 +35,26 @@ describe('validateFile', () => {
   })
 })
 
+describe('DocumentRow: text that looks like instructions to an AI', () => {
+  const flagged = (pages: number[] | null | undefined): LibraryDocument => ({ ...doc('indexed'), flagged_pages: pages })
+  it('shows the line as real text for flagged pages', () => {
+    const { rerender } = render(<DocumentRow doc={flagged([7])} />)
+    expect(screen.getByText('Page 7 contains text that looks like instructions to an AI.')).toBeInTheDocument()
+    rerender(<MemoryRouter><DocumentRow doc={flagged([7, 12])} /></MemoryRouter>)
+    expect(screen.getByText('Pages 7 and 12 contain text that looks like instructions to an AI.')).toBeInTheDocument()
+    rerender(<MemoryRouter><DocumentRow doc={flagged([7, 12, 15])} /></MemoryRouter>)
+    expect(screen.getByText('Pages 7, 12 and 15 contain text that looks like instructions to an AI.')).toBeInTheDocument()
+  })
+  it.each([[null], [[]]])('shows nothing for %j', (pages) => {
+    const { container } = render(<DocumentRow doc={flagged(pages)} />)
+    expect(container).not.toHaveTextContent('instructions to an AI')
+  })
+  it('shows nothing when the backend sends no flagged_pages at all', () => {
+    const { container } = render(<DocumentRow doc={doc('indexed')} />)   // the fixture has no such field
+    expect(container).not.toHaveTextContent('instructions to an AI')
+  })
+})
+
 describe('DocumentRow', () => {
   it('ready shows an icon and text, not colour only', () => {
     render(<DocumentRow doc={doc('indexed')} />)
