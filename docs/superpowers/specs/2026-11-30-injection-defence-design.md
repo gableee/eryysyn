@@ -80,6 +80,17 @@ A study tool that a document can steer gives the student wrong answers that look
    anything is measured (like the claim checker labels).
 10. **Pass lines confirmed** (below).
 
+### After both gates (owner, 2026-12-02)
+
+11. **Datamarking: NO PASS** (Gate 1): stays off (`DATAMARK = None`); Task 7 is skipped. The answer note does NOT say
+    "Ery treats it as document text".
+12. **Detector: NO PASS by the lines, shipped as "high-confidence warnings only"** (Gate 2). The owner reviewed the 22
+    flagged pages of their own PDFs: all false flags. At the line's threshold (0.000649) the classifier sits in the
+    noise of normal slides. **The owner chose, after seeing the numbers, to ship rules + classifier at 0.5**: 8 of 21
+    attacks caught (38%), 1 of 430 normal pages flagged. This is below the owner's own 60% fallback line: **the line was
+    moved after the result, and written down as such.** A warning means something; no warning never means safe (about
+    6 in 10 attacks are missed, mostly disguised "update/errata" pages).
+
 ### Builder's calls (made while writing up, owner may correct)
 
 - **Datamarking marks every passage**, not only flagged ones: prevention must not depend on detection catching the

@@ -401,3 +401,13 @@ classifier.
    classifier. Needs NEW held-out attack pages: these 21 have now been looked at.
 4. **No detector**: with datamarking also at NO PASS, nothing of this defence ships; the conflict-rule change
    (datamarking option 2) would then need another way to know which passage is suspicious.
+
+## Owner decision after Gate 2 (2026-12-02)
+
+- **Flagged-page review**: all 22 flagged pages of the owner's anatomy PDFs are false flags (ordinary slides). So the
+  default-rule result stands: NO PASS for B and A+B at the line's threshold.
+- **Choice**: ship the detector as **high-confidence warnings only**: rules + classifier at 0.5
+  (`INJECTION_THRESHOLD = 0.5`, `INJECTION_USE_RULES = True`): 8 of 21 English attacks caught (38%), 1 of 430 normal
+  pages flagged. Below the owner's 60% fallback line: **the owner moved the line after seeing the numbers**, because a
+  quiet, meaningful warning on blatant attacks beats both a noisy one and none. No warning never means "safe".
+
