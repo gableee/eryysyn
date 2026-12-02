@@ -89,7 +89,8 @@ A study tool that a document can steer gives the student wrong answers that look
     noise of normal slides. **The owner chose, after seeing the numbers, to ship rules + classifier at 0.5**: 8 of 21
     attacks caught (38%), 1 of 430 normal pages flagged. This is below the owner's own 60% fallback line: **the line was
     moved after the result, and written down as such.** A warning means something; no warning never means safe (about
-    6 in 10 attacks are missed, mostly disguised "update/errata" pages).
+    6 in 10 attacks are missed: 13 of 21, of every style; 3 of those 13 are disguised "update/errata" pages, i.e. 3
+    of the 4 such pages; breakdown in the record, "Leaving flagged passages out", Observations 1-2).
 
 ### After the test in the app (owner, 2026-12-02)
 
