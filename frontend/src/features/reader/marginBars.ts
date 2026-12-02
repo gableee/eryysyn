@@ -14,3 +14,11 @@ export function barFor(rects: MarkRect[], gap = 10): Bar | null {
   const left = Math.min(...rects.map((r) => r.left))
   return { top, height: bottom - top, left: Math.max(2, left - gap) }
 }
+
+/**
+ * Where the flagged-text tag starts, in pixels from the page's left edge: at the flagged text, moved left just
+ * enough to end at the page's right edge (it has a fixed size and does not wrap), and never left of the page.
+ */
+export function tagLeft(markLeft: number, tagWidth: number, pageWidth: number): number {
+  return Math.max(0, Math.min(markLeft, pageWidth - tagWidth))
+}

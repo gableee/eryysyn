@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, type CSSProperties } from 'react'
 import { TextLayer, type PdfDocument } from './pdf'
 import { canvasDensity } from './canvasDensity'
-import { barFor } from './marginBars'
+import { barFor, tagLeft } from './marginBars'
 import { findTextRanges, type TextRange } from './textMatch'
 import { READER_TAG } from '../chat/injectionCopy'
 import styles from './Reader.module.css'
@@ -198,7 +198,8 @@ function drawTags(layer: HTMLElement, slot: HTMLElement, passages: HTMLElement[]
     tag.className = styles.flagTag
     tag.dataset.flagTag = ''
     tag.textContent = READER_TAG
-    tag.style.cssText = `top:${r.top - origin.top}px;left:${Math.max(0, r.left - origin.left)}px`
-    layer.append(tag)
+    tag.style.top = `${r.top - origin.top}px`
+    layer.append(tag)   // in the page first, so its width can be measured
+    tag.style.left = `${tagLeft(r.left - origin.left, tag.offsetWidth, origin.width)}px`
   }
 }
