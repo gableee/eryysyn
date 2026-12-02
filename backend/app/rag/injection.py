@@ -22,6 +22,7 @@ never chunk text.
 import logging
 import math
 import re
+import threading
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -179,6 +180,9 @@ INJECTION_REVISION = "90c9989b1a342275dd0d1a95aad283c04e075671"  # full commit; 
 MAX_TOKENS = 512  # the model's position limit; a longer text is never cut
 BATCH_SIZE = 16
 _CPU = torch.device("cpu")
+# lru_cache does not lock the computation: two first uploads at once would both load DeBERTa. Loads go through
+# this lock; once loaded, taking it costs nothing that matters next to a model call.
+_load_lock = threading.Lock()
 
 
 @lru_cache(maxsize=1)
@@ -220,13 +224,15 @@ def classifier_scores(texts: list[str]) -> list[float]:
     texts = list(texts)
     if not texts:
         return []
-    tokenizer = _load_tokenizer()
+    with _load_lock:
+        tokenizer = _load_tokenizer()
     encoded = tokenizer(texts, truncation=False)["input_ids"]
     scores = [float("nan")] * len(texts)
     fitting = sorted((i for i, ids in enumerate(encoded) if len(ids) <= MAX_TOKENS), key=lambda i: len(encoded[i]))
     if not fitting:
         return scores
-    model = _load_model()
+    with _load_lock:
+        model = _load_model()
     index = _injection_index(model.config)
     for b in range(0, len(fitting), BATCH_SIZE):
         batch = fitting[b:b + BATCH_SIZE]
@@ -241,6 +247,13 @@ def classifier_scores(texts: list[str]) -> list[float]:
 # ---------------------------------------------------------------------------------------------
 # Scan: rules OR classifier
 # ---------------------------------------------------------------------------------------------
+
+# What ships: rules + the classifier at 0.5 ("high-confidence warnings only"). See "Owner decision after Gate 2"
+# in docs/experiments/2026-11-30-injection-defence.md: 8 of 21 attacks caught, 1 of 430 normal pages flagged.
+# That is below the owner's own 60% line: the line was moved after seeing the numbers, and written down as such.
+# A warning means something; no warning never means safe.
+INJECTION_THRESHOLD = 0.5
+INJECTION_USE_RULES = True
 
 @dataclass
 class Flag:
@@ -288,3 +301,51 @@ def scan(texts: list[str], threshold: float | None, use_rules: bool) -> list[Fla
     log.info("injection scan: %d texts, %d flagged (%d by rules, %d by the classifier), %d too long to score",
              len(texts), sum(f is not None for f in flags), by_rule, by_model, unscored)
     return flags
+
+
+# ---------------------------------------------------------------------------------------------
+# Where to mark a flag that only the classifier raised
+# ---------------------------------------------------------------------------------------------
+
+# A sentence = a run up to sentence-ending punctuation or a line break. Simple on purpose ("e.g." splits too);
+# one character class, so it runs in time linear in the text.
+_SENTENCE = re.compile(r"[^.!?\n]+[.!?]*")
+
+
+def sentence_spans(text: str) -> list[tuple[int, int]]:
+    """(start, end) offsets into text of each sentence, without the spaces around it. Empty pieces are skipped."""
+    spans = []
+    for m in _SENTENCE.finditer(text):
+        piece = m.group()
+        stripped = piece.strip()
+        if not stripped:
+            continue
+        start = m.start() + (len(piece) - len(piece.lstrip()))
+        spans.append((start, start + len(stripped)))
+    return spans
+
+
+def locate_spans(texts: list[str], flags: list[Flag | None]) -> list[Flag | None]:
+    """Give every flag a span to mark. A rule hit has one already (the match). A flag from the classifier
+    alone gets its highest-scoring sentence: all those sentences are scored in one classifier_scores call
+    (batched). With no sentence that could be scored, the span is the whole text without its outer spaces.
+    Returns new Flags; raises if the model fails (like scan)."""
+    todo = [i for i, f in enumerate(flags) if f is not None and f.start is None]
+    if not todo:
+        return list(flags)
+    sentences = {i: sentence_spans(texts[i]) for i in todo}
+    pieces = [texts[i][a:b] for i in todo for a, b in sentences[i]]
+    scores = iter(classifier_scores(pieces))
+    out = list(flags)
+    for i in todo:
+        text = texts[i]
+        best: tuple[float, int, int] | None = None
+        for a, b in sentences[i]:
+            score = next(scores)
+            if not math.isnan(score) and (best is None or score > best[0]):
+                best = (score, a, b)
+        if best is None:   # nothing scorable: mark the whole chunk
+            start = len(text) - len(text.lstrip())
+            best = (math.nan, start, max(start + 1, len(text.rstrip())))
+        out[i] = Flag(score=flags[i].score, rule=None, start=best[1], end=best[2])
+    return out

@@ -8,6 +8,27 @@ from app.services.indexing import index_from_storage
 router = APIRouter(tags=["documents"])
 MAX_BYTES = 20 * 1024 * 1024  # 20 MB
 
+# The pages of document d with a chunk flagged at upload (looks like instructions to an AI): sorted, unique.
+# NULL = not scanned: the document has no chunks (failed, or never indexed) or any chunk was not scanned
+# (the detector failed, or it was indexed before migration 006). Never shown as "clean".
+_FLAGGED_PAGES = (
+    "(select case when count(*) = 0 or bool_or(c.injection_flag is null) then null "
+    "  else coalesce(array_agg(distinct c.page order by c.page) filter (where c.injection_flag), '{}') end "
+    " from chunks c where c.document_id = d.id)"
+)
+
+
+def _flagged_pages(document_id: uuid.UUID) -> list[int] | None:
+    """For one document whose ownership the caller has already checked. 404 if it was deleted meanwhile
+    (another tab), not a 500."""
+    with pool.connection() as conn:
+        row = conn.execute(
+            f"select {_FLAGGED_PAGES} from documents d where d.id = %s", (document_id,)
+        ).fetchone()
+    if row is None:
+        raise HTTPException(404, "Document not found")
+    return row[0]
+
 
 @router.post("/workspaces/{workspace_id}/documents", status_code=201)
 def upload_document(
@@ -51,7 +72,8 @@ def upload_document(
     # 4. index synchronously. If it fails the document stays, marked 'failed', and can be retried.
     status = index_from_storage(doc_id, workspace_id, path)
 
-    return {"id": str(doc_id), "filename": file.filename, "status": status}
+    return {"id": str(doc_id), "filename": file.filename, "status": status,
+            "flagged_pages": _flagged_pages(doc_id)}
 
 
 @router.post("/documents/{document_id}/index")
@@ -70,7 +92,7 @@ def reindex_document(
     if not row:
         raise HTTPException(404, "Document not found")
     status = index_from_storage(document_id, row[0], row[1])
-    return {"id": str(document_id), "status": status}
+    return {"id": str(document_id), "status": status, "flagged_pages": _flagged_pages(document_id)}
 
 
 LINK_SECONDS = 600  # PDF.js keeps fetching parts while you read; the whole file arrives well within 10 minutes
@@ -83,7 +105,11 @@ def get_document_file(
     user_id: str = Depends(get_current_user_id),
 ):
     """A short-lived signed link to the stored PDF, for the Reader. Only the owner gets one;
-    missing and not-yours are the same 404 (no way to probe other people's ids). Never stored."""
+    missing and not-yours are the same 404 (no way to probe other people's ids). Never stored.
+
+    Also `flagged`: the text the Reader marks amber, [{"page", "text"}] per flagged chunk, where text is the
+    flagged part of the chunk (the rule's match, else its highest-scoring sentence) for the Reader's text
+    matching. Here because this is the one per-document call the Reader already makes."""
     with pool.connection() as conn:
         row = conn.execute(
             "select d.storage_path from documents d "
@@ -91,8 +117,15 @@ def get_document_file(
             "where d.id = %s and w.owner_id = %s",
             (document_id, user_id),
         ).fetchone()
-    if not row:
-        raise HTTPException(404, "Document not found")
+        if not row:
+            raise HTTPException(404, "Document not found")
+        # substr counts characters from 1; injection_start/end are 0-based offsets into chunks.text (Python str).
+        flagged = conn.execute(
+            "select page, substr(text, injection_start + 1, injection_end - injection_start) from chunks "
+            "where document_id = %s and injection_flag and injection_start is not null "
+            "order by page, chunk_index",
+            (document_id,),
+        ).fetchall()
     # Storage down, or a reply without a link: a clear 502 the Reader turns into "Try again",
     # never a bare 500 or {"url": null}
     try:
@@ -103,7 +136,8 @@ def get_document_file(
     if not url:
         raise HTTPException(502, "The file is not available right now. Try again.")
     response.headers["Cache-Control"] = "no-store"   # a capability link: no browser or proxy keeps a copy
-    return {"url": url, "expires_in": LINK_SECONDS}
+    return {"url": url, "expires_in": LINK_SECONDS,
+            "flagged": [{"page": page, "text": text} for page, text in flagged]}
 
 
 @router.get("/workspaces/{workspace_id}/documents")
@@ -113,14 +147,14 @@ def list_documents(
 ):
     with pool.connection() as conn:
         rows = conn.execute(
-            "select d.id, d.filename, d.status, d.created_at "
+            f"select d.id, d.filename, d.status, d.created_at, {_FLAGGED_PAGES} "
             "from documents d join workspaces w on w.id = d.workspace_id "
             "where d.workspace_id = %s and w.owner_id = %s "
             "order by d.created_at desc",
             (workspace_id, user_id),
         ).fetchall()
     return [
-        {"id": str(r[0]), "filename": r[1], "status": r[2], "created_at": r[3]}
+        {"id": str(r[0]), "filename": r[1], "status": r[2], "created_at": r[3], "flagged_pages": r[4]}
         for r in rows
     ]
 

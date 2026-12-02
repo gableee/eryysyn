@@ -90,3 +90,62 @@ def test_schema_has_claim_checks_and_check_state():
     # The primary key (message_id, k) starts with message_id: "the checks of this message" and the
     # cascade from messages use it, so no separate index is needed.
     assert "message_id" in _indexed_columns("message_claim_checks")
+
+
+def test_schema_has_injection_columns_and_table():
+    # Migration 006: per-chunk injection flags, and per answer the flagged passages it was shown.
+    with pool.connection() as conn:
+        chunk_columns = dict((r[0], (r[1], r[2])) for r in conn.execute(
+            "select column_name, data_type, is_nullable from information_schema.columns "
+            "where table_schema = 'public' and table_name = 'chunks' and column_name like 'injection%%'").fetchall())
+        columns = dict((r[0], (r[1], r[2])) for r in conn.execute(
+            "select column_name, data_type, is_nullable from information_schema.columns "
+            "where table_schema = 'public' and table_name = 'message_flagged_sources'").fetchall())
+        rls_and_policies = conn.execute(
+            "select c.relrowsecurity, (select count(*) from pg_policies p "
+            "  where p.schemaname = 'public' and p.tablename = 'message_flagged_sources') "
+            "from pg_class c join pg_namespace n on n.oid = c.relnamespace "
+            "where n.nspname = 'public' and c.relname = 'message_flagged_sources'").fetchone()
+        foreign_keys = conn.execute(
+            "select confrelid::regclass::text, confdeltype from pg_constraint "
+            "where conrelid = 'public.message_flagged_sources'::regclass and contype = 'f'").fetchall()
+        checks = [r[0] for r in conn.execute(
+            "select pg_get_constraintdef(oid) from pg_constraint "
+            "where conrelid = 'public.message_flagged_sources'::regclass and contype = 'c'").fetchall()]
+        chunk_checks = [r[0] for r in conn.execute(
+            "select pg_get_constraintdef(oid) from pg_constraint "
+            "where conrelid = 'public.chunks'::regclass and contype = 'c' "
+            "and pg_get_constraintdef(oid) like '%%injection%%'").fetchall()]
+        primary_key = conn.execute(
+            "select pg_get_constraintdef(oid) from pg_constraint "
+            "where conrelid = 'public.message_flagged_sources'::regclass and contype = 'p'").fetchone()[0]
+
+    # All nullable: null flag = not scanned (detector failed, or indexed before 006), never "clean".
+    assert chunk_columns == {
+        "injection_flag": ("boolean", "YES"),
+        "injection_score": ("double precision", "YES"),
+        "injection_rule": ("text", "YES"),
+        "injection_start": ("integer", "YES"),
+        "injection_end": ("integer", "YES"),
+    }
+    assert columns == {
+        "message_id": ("uuid", "NO"),
+        "position": ("integer", "NO"),
+        "n": ("integer", "YES"),              # null = shown to the model but not cited
+        "filename": ("text", "NO"),
+        "page": ("integer", "NO"),
+    }
+    assert rls_and_policies == (True, 0)
+    assert foreign_keys == [("messages", "c")]  # no link to chunks or documents: survives their deletion
+
+    def bare(definition):
+        return definition.replace(" ", "").replace("(", "").replace(")", "").replace('"', "")
+    assert sorted(bare(c) for c in checks) == sorted(["CHECKposition>=0", "CHECKn=position+1", "CHECKpage>=1"])
+    chunk_bare = [bare(c) for c in chunk_checks]
+    assert len(chunk_bare) == 4
+    assert "CHECKinjection_start>=0" in chunk_bare
+    assert "CHECKinjection_end>injection_start" in chunk_bare
+    assert "CHECKinjection_startISNULL=injection_endISNULL" in chunk_bare
+    assert any("injection_score>=" in c and "injection_score<=" in c for c in chunk_bare)
+    assert bare(primary_key) == "PRIMARYKEYmessage_id,position"
+    assert "message_id" in _indexed_columns("message_flagged_sources")

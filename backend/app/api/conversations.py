@@ -80,6 +80,12 @@ def _citation_json(n, chunk_id, document_id, filename, page, excerpt) -> dict:
     }
 
 
+def _flagged_json(n, filename, page) -> dict:
+    """A passage shown to the model that was flagged at upload. n = its [n] if cited, else None
+    (the note then names the file and page). Copied with the answer: it stays after the document is deleted."""
+    return {"n": n, "filename": filename, "page": page}
+
+
 def _claim_json(k, start, end, text, cites, supported) -> dict:
     return {"k": k, "start": start, "end": end, "text": text, "cites": list(cites), "supported": supported}
 
@@ -152,6 +158,13 @@ def get_conversation(
             "where m.conversation_id = %s order by cc.k",
             (conversation_id,),
         ).fetchall()
+        # Same wall again. In retrieval order (position), as the model saw them.
+        flagged = conn.execute(
+            "select fs.message_id, fs.n, fs.filename, fs.page "
+            "from message_flagged_sources fs join messages m on m.id = fs.message_id "
+            "where m.conversation_id = %s order by fs.position",
+            (conversation_id,),
+        ).fetchall()
 
     # Group citations under their message: {message_id: [citation, ...]}
     by_message: dict[uuid.UUID, list[dict]] = {}
@@ -160,6 +173,9 @@ def get_conversation(
     claims_by_message: dict[uuid.UUID, list[dict]] = {}
     for message_id, *fields in claims:
         claims_by_message.setdefault(message_id, []).append(_claim_json(*fields))
+    flagged_by_message: dict[uuid.UUID, list[dict]] = {}
+    for message_id, *fields in flagged:
+        flagged_by_message.setdefault(message_id, []).append(_flagged_json(*fields))
 
     return {
         **_conversation_json(conv),
@@ -173,6 +189,8 @@ def get_conversation(
                 "search_question": m[5],      # what a user message was searched as; null on answers
                 "citations": by_message.get(m[0], []),
                 "check": _check_json(m[6], claims_by_message.get(m[0], [])),
+                # [] for questions, refusals, clean answers and answers saved before migration 006
+                "flagged_sources": flagged_by_message.get(m[0], []),
             }
             for m in messages
         ],
@@ -241,4 +259,5 @@ def ask_question(
             result.check.state,
             [_claim_json(c.k, c.start, c.end, c.text, c.cites, c.supported) for c in result.check.claims],
         ) if result.check else None,
+        "flagged_sources": [_flagged_json(f.n, f.filename, f.page) for f in result.flagged_sources],
     }

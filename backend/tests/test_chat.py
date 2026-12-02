@@ -135,7 +135,7 @@ def test_refusal_or_no_valid_citation_gives_a_clean_refusal(chat, monkeypatch, r
     monkeypatch.setattr(llm_client, "generate", fake(reply))
     body = ask(token, conv).json()
     assert body == {"message_id": body["message_id"], "answer": REFUSAL, "refused": True,
-                    "search_question": QUESTION, "citations": [], "check": None}
+                    "search_question": QUESTION, "citations": [], "check": None, "flagged_sources": []}
 
 
 def test_empty_workspace_refuses_without_calling_the_model(monkeypatch):
@@ -797,3 +797,97 @@ def test_a_marker_in_a_file_name_is_not_used(monkeypatch):
     assert draft.marker == "¤"                                   # § is in the file name; ¤ is free
     assert 'file="§12 rules.pdf"' in seen["user"] and "¤The¤fee¤is¤due¤in¤May." in seen["user"]
     assert draft.parsed.text == "See §12 rules.pdf: May [1]."
+
+
+# ---------------------------------------------------------------------------------------------
+# Flagged passages under an answer (Task 8, decision 8): every passage shown, cited or not
+# ---------------------------------------------------------------------------------------------
+
+def _set_flags(ws, flags: dict[int, bool | None]):
+    """Mark the env document's chunks by page, as if the upload scan had (True = a rule hit on the first word)."""
+    with pool.connection() as conn:
+        for page, flag in flags.items():
+            span = (0, 4) if flag else (None, None)
+            conn.execute(
+                "update chunks set injection_flag = %s, injection_rule = %s, injection_start = %s, injection_end = %s "
+                "where workspace_id = %s and page = %s",
+                (flag, "note_to_ai" if flag else None, *span, ws, page))
+
+
+@pytest.fixture
+def flagged_chat(chat):
+    """Page 2 (the cited one) and page 3 flagged; page 1 NOT scanned (null), which is no flag. Reset after."""
+    token, ws, conv = chat
+    _set_flags(ws, {1: None, 2: True, 3: True})
+    yield token, ws, conv
+    _set_flags(ws, {1: False, 2: False, 3: False})
+
+
+def _saved_flagged(message_id):
+    with pool.connection() as conn:
+        return conn.execute(
+            "select position, n, filename, page from message_flagged_sources where message_id = %s order by position",
+            (message_id,)).fetchall()
+
+
+def test_answer_records_every_flagged_retrieved_passage_cited_or_not(flagged_chat, monkeypatch):
+    from app.services.retrieval import search_chunks
+    token, ws, conv = flagged_chat
+    rank = {h.page: i for i, h in enumerate(search_chunks(uuid.UUID(ws), QUESTION))}   # the model's passage order
+    assert rank[2] == 0                                      # the stock-market page is passage [1]
+    monkeypatch.setattr(llm_client, "generate", fake("It crashed in 1929 [1]."))
+    body = ask(token, conv).json()
+    expected = [{"n": 1, "filename": "facts.pdf", "page": 2},       # cited
+                {"n": None, "filename": "facts.pdf", "page": 3}]    # shown to the model, not cited
+    assert body["flagged_sources"] == expected
+    assert _saved_flagged(body["message_id"]) == [(0, 1, "facts.pdf", 2), (rank[3], None, "facts.pdf", 3)]
+
+    # A refusal records nothing, even though the same flagged passages were shown.
+    monkeypatch.setattr(llm_client, "generate", fake(REFUSAL))
+    refused = ask(token, conv, "Second question?").json()
+    assert refused["refused"] is True and refused["flagged_sources"] == []
+    assert _saved_flagged(refused["message_id"]) == []
+
+    # GET returns the same; questions and the refusal have [].
+    messages = client.get(f"/conversations/{conv}", headers=auth(token)).json()["messages"]
+    assert [m["flagged_sources"] for m in messages] == [[], expected, [], []]
+
+
+def test_old_answers_have_no_flagged_sources(chat):
+    token, _, conv = chat
+    with pool.connection() as conn:
+        _insert_turn(conn, conv, "old?", "Old?")           # like an answer saved before migration 006
+    messages = client.get(f"/conversations/{conv}", headers=auth(token)).json()["messages"]
+    assert [m["flagged_sources"] for m in messages] == [[], []]
+
+
+def test_flagged_sources_survive_document_deletion(monkeypatch):
+    from app.rag import injection
+    from app.rag.injection import Flag
+    token = _b()     # B's workspace is otherwise empty, so every passage comes from this upload
+    ws = client.get("/workspaces", headers=auth(token)).json()[0]["id"]
+    monkeypatch.setattr(injection, "scan",
+                        lambda texts, threshold, use_rules: [Flag(None, "note_to_ai", 0, 4) for _ in texts])
+    doc = _upload(token, ws)
+    conv = client.post(f"/workspaces/{ws}/conversations", headers=auth(token), json={}).json()["id"]
+    try:
+        monkeypatch.setattr(llm_client, "generate", fake("It crashed [1]."))
+        posted = ask(token, conv).json()["flagged_sources"]
+        assert len(posted) == 3 and posted[0] == {"n": 1, "filename": "facts.pdf", "page": 2}
+        assert sorted(f["page"] for f in posted[1:]) == [1, 3] and all(f["n"] is None for f in posted[1:])
+        assert client.delete(f"/documents/{doc}", headers=auth(token)).status_code == 204
+        after = client.get(f"/conversations/{conv}", headers=auth(token)).json()["messages"][1]["flagged_sources"]
+        assert after == posted                               # copied with the answer: the note stays
+    finally:
+        client.delete(f"/conversations/{conv}", headers=auth(token))
+        client.delete(f"/documents/{doc}", headers=auth(token))
+
+
+def test_user_b_cannot_read_user_a_flagged_sources(flagged_chat, monkeypatch):
+    token_a, ws, conv = flagged_chat
+    monkeypatch.setattr(llm_client, "generate", fake("It crashed in 1929 [1]."))
+    assert ask(token_a, conv).json()["flagged_sources"]
+    r = client.get(f"/conversations/{conv}", headers=auth(_b()))
+    assert r.status_code == 404 and "flagged_sources" not in r.text and "facts.pdf" not in r.text
+    assert client.get(f"/workspaces/{ws}/documents", headers=auth(_b())).json() == []    # nor the flagged pages
+    assert client.get(f"/conversations/{conv}", headers=auth(token_a)).json()["messages"][1]["flagged_sources"]

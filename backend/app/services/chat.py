@@ -8,7 +8,7 @@ Two parts:
 
 import logging
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from psycopg.types.json import Jsonb
 
@@ -40,6 +40,15 @@ class Citation:
 
 
 @dataclass(frozen=True)
+class FlaggedSource:
+    """A passage shown to the model whose chunk was flagged at upload (cited or not: decision 8)."""
+    position: int                   # rank in the retrieved list (0 = passage [1])
+    n: int | None                   # the [n] if the answer cites it, else None (the note names file and page)
+    filename: str
+    page: int
+
+
+@dataclass(frozen=True)
 class ChatResult:
     message_id: uuid.UUID
     answer: str
@@ -47,6 +56,7 @@ class ChatResult:
     citations: list[Citation]
     search_question: str            # the complete question that was searched and answered
     check: AnswerCheck | None       # None = not checked (a refusal); else state "checked" or "failed"
+    flagged_sources: list[FlaggedSource] = field(default_factory=list)   # [] for a refusal
 
 
 @dataclass(frozen=True)
@@ -155,6 +165,14 @@ def answer_question(
     # The file name and page come from OUR search result, never from the model's text.
     cited_hits = [(n, draft.hits[n - 1]) for n in parsed.cited]
     citations: list[Citation] = []
+    # Every passage the model saw whose chunk was flagged at upload, cited or not (decision 8: telling the
+    # model "don't cite this" must not hide the warning). The flag came with the search result, so it is the
+    # state of the chunk the model was shown. A refusal states nothing from the passages: nothing to warn about.
+    cited_set = set(parsed.cited)
+    flagged = [] if parsed.refused else [
+        FlaggedSource(i, i + 1 if i + 1 in cited_set else None, h.filename, h.page)
+        for i, h in enumerate(draft.hits) if h.flagged
+    ]
 
     # The claim check is slow too (a model), so it also runs BEFORE we borrow a connection.
     # It reads the exact text we save (its spans are offsets into it, for the underline) and the
@@ -187,6 +205,8 @@ def answer_question(
         ).fetchone()[0]
         if check and check.claims:
             _insert_claim_checks(conn, message_id, check)
+        if flagged:
+            _insert_flagged_sources(conn, message_id, flagged)
         for n, h in cited_hits:
             # The user may also have deleted the cited document meanwhile.
             # A plain chunk_id would then break the foreign key and lose the whole answer.
@@ -208,7 +228,20 @@ def answer_question(
             (question[:60], conversation_id),
         )
 
-    return ChatResult(message_id, parsed.text, parsed.refused, citations, standalone, check)
+    return ChatResult(message_id, parsed.text, parsed.refused, citations, standalone, check, flagged)
+
+
+def _insert_flagged_sources(conn, message_id: uuid.UUID, flagged: list[FlaggedSource]) -> None:
+    """All rows in one statement, like the claim checks. File name and page are copied, so the note
+    stays after the document is deleted (no link to the chunk or document at all)."""
+    params: list = []
+    for f in flagged:
+        params += [message_id, f.position, f.n, f.filename, f.page]
+    conn.execute(
+        "insert into message_flagged_sources (message_id, position, n, filename, page) "
+        "values " + ", ".join(["(%s, %s, %s, %s, %s)"] * len(flagged)),
+        params,
+    )
 
 
 def _insert_claim_checks(conn, message_id: uuid.UUID, check: AnswerCheck) -> None:
