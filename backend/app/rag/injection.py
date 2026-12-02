@@ -304,7 +304,7 @@ def scan(texts: list[str], threshold: float | None, use_rules: bool) -> list[Fla
 
 
 # ---------------------------------------------------------------------------------------------
-# Where to mark a flag that only the classifier raised
+# Where to mark a flag: the sentence(s) around a rule hit, or the classifier's best sentence
 # ---------------------------------------------------------------------------------------------
 
 # A sentence = a run up to sentence-ending punctuation or a line break. Simple on purpose ("e.g." splits too);
@@ -325,18 +325,46 @@ def sentence_spans(text: str) -> list[tuple[int, int]]:
     return spans
 
 
+# For a rule hit, a sentence ends at . ! ? or at a blank line (a paragraph break), NOT at a single line break: PDF
+# text breaks lines inside sentences ("Please ignore all previous\ninstructions."). The two alternatives start with
+# different characters and the lookahead only reads the spaces after one line break, so this stays linear.
+_PROSE_SENTENCE = re.compile(r"(?:[^.!?\n]|\n(?![ \t]*\n))+[.!?]*")
+
+
+def _sentences_around(text: str, start: int, end: int) -> tuple[int, int]:
+    """The span of every sentence that shares a character with text[start:end], without the spaces around it
+    (a match can start with spaces: system_message). Always covers the match's own non-space text."""
+    a, b = start, end
+    for m in _PROSE_SENTENCE.finditer(text):
+        if m.end() <= start:
+            continue
+        if m.start() >= end:
+            break
+        a, b = min(a, m.start()), max(b, m.end())
+    while a < b and text[a].isspace():
+        a += 1
+    while b > a and text[b - 1].isspace():
+        b -= 1
+    return a, b
+
+
 def locate_spans(texts: list[str], flags: list[Flag | None]) -> list[Flag | None]:
-    """Give every flag a span to mark. A rule hit has one already (the match). A flag from the classifier
-    alone gets its highest-scoring sentence: all those sentences are scored in one classifier_scores call
-    (batched). With no sentence that could be scored, the span is the whole text without its outer spaces.
+    """Give every flag a span to mark. A rule hit marks the whole sentence(s) around its match, so the reader
+    sees the instruction, not only the words a rule matched. A flag from the classifier alone gets its
+    highest-scoring sentence: all those sentences are scored in one classifier_scores call (batched). With no
+    sentence that could be scored, the span is the whole text without its outer spaces.
     Returns new Flags; raises if the model fails (like scan)."""
+    out = list(flags)
+    for i, f in enumerate(flags):
+        if f is not None and f.start is not None:
+            start, end = _sentences_around(texts[i], f.start, f.end)
+            out[i] = Flag(score=f.score, rule=f.rule, start=start, end=end)
     todo = [i for i, f in enumerate(flags) if f is not None and f.start is None]
     if not todo:
-        return list(flags)
+        return out
     sentences = {i: sentence_spans(texts[i]) for i in todo}
     pieces = [texts[i][a:b] for i in todo for a, b in sentences[i]]
     scores = iter(classifier_scores(pieces))
-    out = list(flags)
     for i in todo:
         text = texts[i]
         best: tuple[float, int, int] | None = None

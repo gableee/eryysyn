@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, type CSSProperties } from 'react'
 import { TextLayer, type PdfDocument } from './pdf'
 import { canvasDensity } from './canvasDensity'
-import { barFor, tagLeft } from './marginBars'
+import { barFor, placeTag, type Box } from './marginBars'
 import { findTextRanges, type TextRange } from './textMatch'
 import { READER_TAG } from '../chat/injectionCopy'
 import styles from './Reader.module.css'
@@ -80,7 +80,7 @@ export const PageSlot = memo(function PageSlot({ doc, n, scale, draw, width, hei
         const evidence = new Map([...marked].filter(([i]) => i >= 0))
         if (marksDiv && slot) {
           drawBars(marksDiv, slot, evidence, label)
-          drawTags(marksDiv, slot, [...marked].filter(([i]) => i < 0).map(([, list]) => list))
+          drawTags(marksDiv, slot, [...marked].filter(([i]) => i < 0).map(([, list]) => list), layer.textDivs)
         }
         if (highlights.length === 0) return
         const first = [...evidence.values()].flat().sort(documentOrder)[0] ?? null
@@ -189,17 +189,46 @@ function drawBars(layer: HTMLElement, slot: HTMLElement, marks: Map<number, HTML
   }
 }
 
-/** One tag of real text (read by screen readers) above the first mark of each flagged passage. Rebuilt on every draw. */
-function drawTags(layer: HTMLElement, slot: HTMLElement, passages: HTMLElement[][]) {
+let tagIds = 0   // tag ids unique in the whole document: several pages (and several flags per page) have tags
+
+/**
+ * One tag of real text per flagged passage, placed by placeTag where it covers no page text: above the passage,
+ * below it, or in one banner at the top of the page shared by every passage that fits nowhere else. Each amber
+ * mark points at its tag with aria-describedby, so a screen reader gives the tag with the marked text, not only
+ * after the whole page. Rebuilt on every draw, so zoom keeps them aligned.
+ */
+function drawTags(layer: HTMLElement, slot: HTMLElement, passages: HTMLElement[][], textDivs: HTMLElement[]) {
   const origin = slot.getBoundingClientRect()
+  const page = { width: origin.width, height: origin.height }
+  const relative = (r: DOMRect): Box => ({ left: r.left - origin.left, top: r.top - origin.top, width: r.width, height: r.height })
+  // the page's text (pieces of only spaces cover nothing), then each placed tag: tags never cover tags
+  const taken = textDivs.filter((d) => d.textContent?.trim()).map((d) => relative(d.getBoundingClientRect()))
+  let banner: HTMLElement | null = null
   for (const list of passages) {
-    const r = list[0].getBoundingClientRect()
-    const tag = document.createElement('span')
+    const rects = list.map((m) => relative(m.getBoundingClientRect()))
+    const left = Math.min(...rects.map((r) => r.left))
+    const top = Math.min(...rects.map((r) => r.top))
+    const mark = { left, top, width: Math.max(...rects.map((r) => r.left + r.width)) - left, height: Math.max(...rects.map((r) => r.top + r.height)) - top }
+    let tag = document.createElement('span')
     tag.className = styles.flagTag
     tag.dataset.flagTag = ''
+    tag.id = `flag-tag-${++tagIds}`
     tag.textContent = READER_TAG
-    tag.style.top = `${r.top - origin.top}px`
-    layer.append(tag)   // in the page first, so its width can be measured
-    tag.style.left = `${tagLeft(r.left - origin.left, tag.offsetWidth, origin.width)}px`
+    layer.append(tag)   // in the page first, so its size can be measured
+    const at = placeTag(mark, { width: tag.offsetWidth, height: tag.offsetHeight }, page, taken)
+    // the banner is not in `taken` (placeTag would count it as text it covers); a tag that would overlap it joins it
+    if (banner && (at === 'banner' || at.top < banner.offsetHeight)) {
+      tag.remove()
+      tag = banner
+    } else if (at === 'banner') {
+      tag.dataset.banner = ''
+      tag.classList.add(styles.flagBanner)
+      banner = tag
+    } else {
+      tag.style.left = `${at.left}px`
+      tag.style.top = `${at.top}px`
+      taken.push({ ...at, width: tag.offsetWidth, height: tag.offsetHeight })
+    }
+    for (const m of list) m.setAttribute('aria-describedby', tag.id)
   }
 }

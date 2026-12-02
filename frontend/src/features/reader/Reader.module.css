@@ -138,7 +138,10 @@
 /* text that looks like instructions to an AI: an amber underline (the green one is for evidence) and a tag of real text.
    PDF pages are white in both themes, so the colours are fixed (dark amber on a pale amber tag, as --warn / --warn-soft in light). */
 .flagMark { background: none; color: transparent; scroll-margin: 96px 0; text-decoration: underline wavy #85601A 2px; text-underline-offset: 2px; text-decoration-skip-ink: none; }
-.flagTag {
-  position: absolute; z-index: 1; transform: translateY(-100%); padding: 0 6px; border: 1px solid #C9A960; border-radius: 999px;
-  background: #FAF0D7; color: #85601A; font: 600 11px/1.5 sans-serif; white-space: nowrap; pointer-events: none;
+.flagTag {   /* placed by placeTag (marginBars.ts) where it covers no text; never wider than the page (it wraps instead) */
+  position: absolute; z-index: 1; box-sizing: border-box; width: max-content; max-width: 100%; padding: 0 6px;
+  border: 1px solid #C9A960; border-radius: 999px;
+  background: #FAF0D7; color: #85601A; font: 600 11px/1.5 sans-serif; pointer-events: none;
 }
+/* no free place beside the text: a strip across the top of the page (its top margin), shared by the page's flags */
+.flagBanner { top: 0; left: 0; right: 0; width: auto; border-width: 0 0 1px; border-radius: 0; text-align: center; }
