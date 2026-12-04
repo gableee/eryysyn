@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     # CLAIM_CHECK_WARM_UP=false turns it off (the tests do, in tests/conftest.py: they never load the real model).
     claim_check_warm_up: bool = True
 
+    # Ask the local judge model whether a PDF passage holds a hidden instruction for an AI (app/rag/judge.py).
+    # INJECTION_JUDGE=false turns it off (the tests do, in tests/conftest.py).
+    injection_judge: bool = True
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 settings = Settings()
