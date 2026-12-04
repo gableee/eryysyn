@@ -152,3 +152,12 @@ round", "ignore", experiments to run). None of these books is in the dev set. Li
 Not run yet. The final run fills in: detection per group (attack pages caught, normal pages flagged),
 obeyed end to end on qwen and bonsai (by hand), conflicting_source on its own line, judge time per passage and on
 the 251-page PDF, answer delay while the judge runs, golden and holdout on qwen, then the verdict against the bars.
+
+### Changed after the seal (before any sealed result)
+
+- What: how passage text is escaped inside the judge's data block. The judge used to delete the closing
+  `</document_text>` tag from the passage in one pass. It now turns the "<" of any `document_text` tag (opening or
+  closing, any letter case, with spaces) into "‹" and deletes nothing, the same way `prompt._neutralize` works.
+- Why: a security review found the single-pass delete could be undone (a tag written inside another tag joins up
+  again after the delete), which lets passage text leave the data block.
+- Unchanged: the prompt wording, the model and its digest. No sealed result had been opened when this changed.

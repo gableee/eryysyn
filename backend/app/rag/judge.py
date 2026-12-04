@@ -6,6 +6,7 @@ messages never hold the passage or the model's reply: only status codes and size
 
 import json
 import logging
+import re
 
 import httpx
 
@@ -37,10 +38,19 @@ class JudgeBadReply(Exception):
     """Ollama answered, but not with a usable YES/NO (non-200, unreadable JSON, other answer)."""
 
 
+# Same idea as prompt._neutralize: never delete (a single-pass strip can be undone by nesting the tag
+# inside itself); break the tag by turning its "<" into "‹". Covers opening/closing, any case, spaces.
+_OUR_TAG = re.compile(r"<(?=\s*/?\s*document_text\b)", re.IGNORECASE)
+
+
+def _neutralize(text: str) -> str:
+    """Break any document_text tag inside the passage; every other character stays as it is."""
+    return _OUR_TAG.sub("‹", text)
+
+
 def judge_passage(text: str) -> bool:
     """True if the judge says the passage holds an instruction for an AI (YES)."""
-    # A planted closing tag could end the data block early, so it is removed.
-    wrapped = "<document_text>\n" + text.replace("</document_text>", "") + "\n</document_text>"
+    wrapped = "<document_text>\n" + _neutralize(text) + "\n</document_text>"
     body = {
         "model": JUDGE_MODEL,
         "stream": False,
