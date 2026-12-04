@@ -40,7 +40,11 @@ class JudgeBadReply(Exception):
 
 # Same idea as prompt._neutralize: never delete (a single-pass strip can be undone by nesting the tag
 # inside itself); break the tag by turning its "<" into "‹". Covers opening/closing, any case, spaces.
-_OUR_TAG = re.compile(r"<(?=\s*/?\s*document_text\b)", re.IGNORECASE)
+# A gap is up to 8 characters that are neither word characters nor "/": every space, invisible or format
+# character (zero-width, soft hyphen, Mongolian vowel separator, Hangul fillers, NUL, ...) falls in it, so no
+# list can miss one. The bound keeps the match linear (no runaway scanning on "<" followed by many spaces).
+_GAP = r"[^\w/]{0,8}"
+_OUR_TAG = re.compile(rf"<(?={_GAP}/?{_GAP}document_text\b)", re.IGNORECASE)
 
 
 def _neutralize(text: str) -> str:
