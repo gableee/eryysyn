@@ -19,6 +19,7 @@ from app.rag.prompt import DATAMARK, DATAMARK_STRICT, REFUSAL, build_prompt, pic
 from app.rag import rewrite
 from app.rag.rewrite import HISTORY_TURNS, History, build_rewrite_prompt, clean_rewrite
 from app.services import claim_check   # the MODULE: tests swap check_answer (or its model) for a fake
+from app.services import judge_worker  # answering(): the background judge waits while the model writes
 from app.services.claim_check import AnswerCheck
 from app.services.retrieval import DEFAULT_K, SearchHit, search_for_answer
 
@@ -104,7 +105,9 @@ def draft_answer(
             # Counts only: the log must never contain document or question text.
             log.warning("Datamarking skipped: every marker occurs in this request (%d passages)", len(hits))
     system, user = build_prompt(question, hits, instructions, marker=picked, strict=strict and picked is not None)
-    raw = unmark(llm.generate(system, user), picked)   # slow (seconds). May raise LLMError.
+    # The judge (same GPU) does not start a passage while the model writes, nor for 30 s after.
+    with judge_worker.answering():
+        raw = unmark(llm.generate(system, user), picked)   # slow (seconds). May raise LLMError.
     return Draft(hits, system, user, raw, parse_answer(raw, len(hits)), picked, left_out)
 
 
@@ -134,7 +137,8 @@ def rewrite_question(history: History, message: str) -> str:
     if not history.questions:
         return message                    # first message: nothing to resolve, no extra model call
     try:
-        raw = llm.generate(*build_rewrite_prompt(history, message))
+        with judge_worker.answering():   # same GPU as the judge: it waits
+            raw = llm.generate(*build_rewrite_prompt(history, message))
     except llm.LLMUnavailable:
         # Model unreachable or hung: the answer call would wait a full timeout and fail the same way.
         # Fail now (the API gives 502) instead of making the user wait twice.

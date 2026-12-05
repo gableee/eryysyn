@@ -80,6 +80,23 @@ def test_bad_reply(monkeypatch, response):
         judge.judge_passage("t")
 
 
+@pytest.mark.parametrize("status", [404, 500, 503])
+def test_a_non_200_is_an_http_error(monkeypatch, status):
+    """The worker must tell "Ollama/the model is broken" (any non-200) from "this passage got an odd reply"."""
+    monkeypatch.setattr(httpx, "post", _post_returning(FakeResponse(status, {"error": SECRET})))
+    with pytest.raises(judge.JudgeHttpError) as info:
+        judge.judge_passage(SECRET)
+    assert isinstance(info.value, judge.JudgeBadReply) and info.value.status == status
+    assert SECRET not in str(info.value)
+
+
+def test_an_unusable_200_is_not_an_http_error(monkeypatch):
+    monkeypatch.setattr(httpx, "post", _post_returning(_reply("MAYBE")))
+    with pytest.raises(judge.JudgeBadReply) as info:
+        judge.judge_passage("t")
+    assert not isinstance(info.value, getattr(judge, "JudgeHttpError", ()))
+
+
 @pytest.mark.parametrize("exc", [httpx.ConnectError("refused"), httpx.ReadTimeout("slow")])
 def test_unavailable(monkeypatch, exc):
     monkeypatch.setattr(httpx, "post", _post_returning(exc))
