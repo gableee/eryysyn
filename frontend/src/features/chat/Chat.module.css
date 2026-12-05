@@ -66,6 +66,14 @@
   flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-top: 1px;
   border-radius: 50%; border: 1px solid var(--warn); font-size: var(--t-12); font-weight: 700; line-height: 1;
 }
+/* a passage not used because the background check has not (or could not) read it: same shape, quiet colours (no amber:
+   nothing was found in it). --muted on --surface, contrast tested. */
+.infoNote {
+  display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px;
+  border: 1px solid var(--line); border-radius: var(--r-s);
+  background: var(--surface); color: var(--muted); font-size: var(--t-14); line-height: 1.5; white-space: normal;
+}
+.infoIcon { flex: none; margin-top: 3px; }
 
 /* ---- sources ---- */
 .panel { display: grid; align-content: start; gap: 12px; }

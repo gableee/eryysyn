@@ -16,7 +16,24 @@ export function useConversations() {
 }
 
 export function useConversation(id: string | undefined) {
-  return useQuery({ queryKey: conversationKey(id), queryFn: () => getConversation(id!), enabled: !!id })
+  const queryClient = useQueryClient()
+  return useQuery({
+    queryKey: conversationKey(id),
+    queryFn: async () => keepLiveNotes(queryClient.getQueryData<ConversationDetail>(conversationKey(id)), await getConversation(id!)),
+    enabled: !!id,
+  })
+}
+
+/**
+ * The live reply's "still being checked" notes carry the time left; the saved message has the file name only. The
+ * refetch right after an answer would swap the live note for the saved one at once, so that one refetch keeps the
+ * live notes of a reply marked live_reply. The result drops the mark, so any later refetch (focus, reconnect, the
+ * next answer) shows the server's saved, past-tense note: an old "about 40 s left" never lingers.
+ */
+export function keepLiveNotes(old: ConversationDetail | undefined, fresh: ConversationDetail): ConversationDetail {
+  const live = new Map(old?.messages.filter((m) => m.live_reply).map((m) => [m.id, m.checking_sources]))
+  if (live.size === 0) return fresh
+  return { ...fresh, messages: fresh.messages.map((m) => (live.has(m.id) ? { ...m, checking_sources: live.get(m.id) } : m)) }
 }
 
 /** Is there any document? `has` is undefined until known. Shares the Library's cache entry (same key and endpoint). */
@@ -54,7 +71,7 @@ export function useSend() {
         { id: r.message_id, role: 'assistant', content: r.answer, refused: r.refused, created_at: now, search_question: null, citations: r.citations,
           // ?? null: a backend from before the claim checker sends no check; ?? []: one from before the injection
           // scan sends no flagged_sources (no notes)
-          check: r.check ?? null, flagged_sources: r.flagged_sources ?? [] },
+          check: r.check ?? null, flagged_sources: r.flagged_sources ?? [], checking_sources: r.checking_sources ?? [], live_reply: true },
       ]
       queryClient.setQueryData<ConversationDetail>(conversationKey(conversationId),
         // the backend names the chat after its first question in the same save: show it at once

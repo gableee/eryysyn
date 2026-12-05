@@ -34,3 +34,49 @@ export function sourceNote(src: { n: number; filename: string; page: number }, d
 export function leftOutNote(src: { filename: string; page: number }): string {
   return `A matching passage (${src.filename}, page ${src.page}) contains text that looks like instructions to an AI, so it was left out of this answer. Check that page yourself.`
 }
+
+/* The background check (an AI model reads every passage for hidden instructions). The backend sends numbers and
+ * states; these are the only words. Never says what a file "is", only what is being checked. */
+
+/** "{time}": seconds rounded up to the next 10 ("about 40 s", never "about 0 s"); 60 or more after that rounding
+ * reads in minutes, rounded up ("about 1 min" for 55.1 s, "about 2 min" for 61 s). Coarse on purpose: the estimate
+ * is a guess from recent speed, and a countdown in single seconds would look exact. */
+export function formatTimeLeft(seconds: number): string {
+  const tens = Math.max(10, Math.ceil(seconds / 10) * 10)
+  return tens < 60 ? `about ${tens} s` : `about ${Math.ceil(seconds / 60)} min`
+}
+
+export const CHECKING_TEXT = 'Checking for hidden instructions to an AI…'
+export const PAUSED_FOR_ANSWERS = 'Paused while you ask questions'
+export const NOT_RESPONDING = 'Check paused: the AI model is not responding. Retrying…'
+export const JUDGE_OFF_DIGEST = 'The check for hidden instructions is off: its model changed. PDFs are checked with the basic checks only.'
+
+/** The line beside the bar. secondsLeft null = fewer than 3 passages judged yet, so no speed is known. */
+export function progressText(checked: number, total: number, secondsLeft: number | null): string {
+  return `${checked} of ${total} passages · ${secondsLeft === null ? 'estimating time' : formatTimeLeft(secondsLeft)}`
+}
+
+/** Passages the check gave up on (3 tries): "1 passage (page 14) …", "3 passages (pages 14 and 30) …".
+ * passages = how many (failed_passages); pages = where (failed_pages, distinct): a page can hold several. */
+export function uncheckedPagesText(passages: number, pages: number[]): string {
+  const where = pages.length === 1 ? `page ${pages[0]}` : `pages ${joinPages(pages)}`
+  return `${passages} ${passages === 1 ? 'passage' : 'passages'} (${where}) could not be checked and ${passages === 1 ? 'is' : 'are'} not used in answers.`
+}
+
+/**
+ * A file whose matching passages were still being checked, so the answer did not use them.
+ * seconds_left present (a number or null) = the live reply: present tense, the time if known. Absent = a saved
+ * message (a reopened chat): past tense, no time, no "ask again" (the check has most likely finished since).
+ */
+export function checkingNote(src: { filename: string; seconds_left?: number | null }): string {
+  if (src.seconds_left === undefined) {
+    return `${src.filename} was still being checked for hidden instructions, so it was not used in this answer.`
+  }
+  const time = src.seconds_left === null ? '' : ` (${formatTimeLeft(src.seconds_left)} left)`
+  return `${src.filename} is still being checked for hidden instructions${time}, so it was not used in this answer. Ask again when the check is done.`
+}
+
+/** A matching passage the check gave up on: kept away from the model like a flagged one, but nothing was found in it. */
+export function uncheckedNote(src: { filename: string; page: number }): string {
+  return `A matching passage (${src.filename}, page ${src.page}) could not be checked for hidden instructions, so it was left out of this answer.`
+}

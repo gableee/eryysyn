@@ -1,12 +1,13 @@
+import { Clock, ShieldQuestionMark } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import styles from './Chat.module.css'
 import { CitationMarker } from './CitationMarker'
 import { ClaimWarning } from './ClaimWarning'
 import { NOT_CHECKED, summaryText, UNCONFIRMED_NOTE } from './checkCopy'
 import { unconfirmedSpans, type UnconfirmedSpan } from './claimSpans'
-import { DATAMARKED, leftOutNote, sourceNote } from './injectionCopy'
+import { checkingNote, DATAMARKED, leftOutNote, sourceNote, uncheckedNote } from './injectionCopy'
 import { parseCitations, type Segment } from './parseCitations'
-import type { ChatMessage, FlaggedSource } from './types'
+import type { ChatMessage, CheckingSource, FlaggedSource } from './types'
 
 /** k: which [n] of this answer was clicked (0 = the first [n]); the k-th [n] belongs to the k-th claim. */
 type Props = { message: ChatMessage; onSelectCitation(n: number, k: number): void; activeN?: number }
@@ -30,6 +31,7 @@ export function AnswerMessage({ message, onSelectCitation, activeN }: Props) {
         <p className={styles.refusal}>Not found in your documents.</p>
         <p className={styles.hint}>Try other words, or check the document is in your Library.</p>
         <FlaggedNotes sources={message.flagged_sources} />
+        <CheckingNotes sources={message.checking_sources} />
       </div>
     )
   }
@@ -47,6 +49,7 @@ export function AnswerMessage({ message, onSelectCitation, activeN }: Props) {
         <p className={styles.checkNote}><span className={styles.flagIcon} aria-hidden="true">!</span>{summaryText(unconfirmed)}</p>
       )}
       <FlaggedNotes sources={message.flagged_sources} />
+      <CheckingNotes sources={message.checking_sources} />
       {check?.state === 'failed' && <p className={styles.hint}>{NOT_CHECKED}</p>}
     </div>
   )
@@ -107,11 +110,23 @@ export function AnswerMessage({ message, onSelectCitation, activeN }: Props) {
  * n null = left out of the answer (every answer since Task 11); a number = an older answer that cited it.
  */
 function FlaggedNotes({ sources = [] }: { sources?: FlaggedSource[] }) {
-  return sources.map((s, i) => (
+  return sources.map((s, i) => (s.n === null && s.reason === 'unchecked' ? (
+    // not amber: nothing was found in it, the check just could not run on it
+    <p key={i} className={styles.infoNote}>
+      <ShieldQuestionMark size={16} aria-hidden="true" className={styles.infoIcon} />{uncheckedNote(s)}
+    </p>
+  ) : (
     <p key={i} className={styles.checkNote}>
       <span className={styles.flagIcon} aria-hidden="true">!</span>
       {s.n === null ? leftOutNote(s) : sourceNote({ ...s, n: s.n }, DATAMARKED)}
     </p>
+  )))
+}
+
+/** One note per file whose matching passages were still being checked (live: with the time left; saved: past tense). */
+function CheckingNotes({ sources = [] }: { sources?: CheckingSource[] }) {
+  return sources.map((s, i) => (
+    <p key={i} className={styles.infoNote}><Clock size={16} aria-hidden="true" className={styles.infoIcon} />{checkingNote(s)}</p>
   ))
 }
 

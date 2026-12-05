@@ -101,6 +101,29 @@ def test_counts_and_failed_pages_in_list_upload_and_reindex(user_a):
         _delete(user_a, doc)
 
 
+def test_failed_passages_counts_passages_not_pages(user_a):
+    """The Library says "3 passages (pages X and Y)": the count is passages, the list is pages."""
+    long_page = " ".join(f"Sentence {i} describes the long test page and its topic number {i} in detail." for i in range(30))  # fits one page (~450 tokens: 2+ passages)
+    doc = _upload(user_a, long_page, *PAGES[:2], name="progress-failed.pdf")["id"]
+    try:
+        chunks = _chunks(doc)
+        by_page: dict[int, list] = {}
+        for cid, page in chunks:
+            by_page.setdefault(page, []).append(cid)
+        p1 = next(p for p, ids in sorted(by_page.items()) if len(ids) >= 2)
+        p2 = next(p for p in sorted(by_page) if p != p1)
+        failed = [*by_page[p1][:2], by_page[p2][0]]
+        _set(doc, "failed", None, "id in (%s)" % ", ".join(f"'{c}'" for c in failed))
+        check = _listed(user_a, doc)["check"]
+        assert check["failed_passages"] == 3
+        assert check["failed_pages"] == sorted([p1, p2])
+        _set(doc, "checked", 1.0)
+        check = _listed(user_a, doc)["check"]
+        assert check["failed_passages"] == 0 and check["failed_pages"] == []
+    finally:
+        _delete(user_a, doc)
+
+
 def test_state_off_when_the_judge_is_disabled(user_a, monkeypatch):
     doc = _upload(user_a, *PAGES)["id"]
     try:

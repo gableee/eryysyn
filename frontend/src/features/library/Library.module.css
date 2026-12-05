@@ -68,7 +68,7 @@
   .title { flex: 1 1 100%; }
   .addedLabel { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
   .actions { margin-left: auto; }
-  .flagNote { flex: 1 1 100%; }   /* flex-wrap row: the note takes its own line */
+  .flagNote, .checking, .checkLine { flex: 1 1 100%; }   /* flex-wrap row: each note takes its own line */
 }
 
 .page {   /* one width in every state, centred like the chat column: nothing jumps when you switch pages */
@@ -100,3 +100,19 @@
   flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-top: 1px;
   border-radius: 50%; border: 1px solid var(--warn); font-size: var(--t-12); font-weight: 700; line-height: 1;
 }
+
+/* the background check for hidden instructions: quiet (muted ink, no amber: nothing was found), full-width lines under
+   the row. The bar fills with --accent on --soft; the numbers beside it are the text equivalent. */
+.checking { grid-column: 1 / -1; display: grid; gap: 6px; }
+.checkLine {
+  grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 8px; margin: 0;
+  color: var(--muted); font-size: var(--t-14); line-height: 1.5;
+}
+.checkIcon { flex: none; margin-top: 3px; }
+.progressRow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding-left: 24px; }  /* under the text, past the icon */
+.bar {
+  flex: 1 1 160px; max-width: 280px; height: 6px; border-radius: 3px; overflow: hidden;
+  background: var(--soft); outline: 1px solid var(--line); outline-offset: -1px;
+}
+.barFill { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width var(--dur) var(--ease); }
+.progressText { font-size: var(--t-14); color: var(--muted); font-variant-numeric: tabular-nums; }

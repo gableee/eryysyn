@@ -4,10 +4,11 @@ import { MemoryRouter } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { DocumentRow } from './DocumentRow'
+import { pollInterval } from './hooks'
 import { EmptyLibrary } from './EmptyLibrary'
 import { UploadZone } from './UploadZone'
 import { MAX_UPLOAD_BYTES, validateFile } from './validateFile'
-import type { LibraryDocument } from './types'
+import type { DocumentCheck, LibraryDocument } from './types'
 
 // rows link to the Reader (Task 4), so every render needs a router
 const render = (ui: ReactNode) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>)
@@ -146,5 +147,108 @@ describe('opening a document (Task 4)', () => {
     render(<DocumentRow doc={{ filename: 'new.pdf', status: 'uploading' }} />)
     expect(screen.queryByRole('link')).toBeNull()
     expect(screen.getByText('new.pdf')).toBeInTheDocument()
+  })
+})
+
+describe('DocumentRow: the background check for hidden instructions', () => {
+  const check = (extra: Partial<DocumentCheck> = {}): DocumentCheck =>
+    ({ state: 'checking', checked: 120, total: 252, failed_pages: [], failed_passages: 0, seconds_left: 40, worker: 'running', ...extra })
+  const checked = (c: DocumentCheck, status: LibraryDocument['status'] = 'indexed'): LibraryDocument => ({ ...doc(status), check: c })
+  const CHECKING = 'Checking for hidden instructions to an AI…'
+
+  it('while checking: the heading, a progress bar with its numbers, and the same numbers as visible text', () => {
+    render(<DocumentRow doc={checked(check())} />)
+    expect(screen.getByText(CHECKING)).toBeInTheDocument()
+    const bar = screen.getByRole('progressbar')
+    expect(bar).toHaveAttribute('aria-valuenow', '120')
+    expect(bar).toHaveAttribute('aria-valuemin', '0')
+    expect(bar).toHaveAttribute('aria-valuemax', '252')
+    expect(bar).toHaveAccessibleName(CHECKING)
+    expect(screen.getByText('120 of 252 passages · about 40 s')).toBeInTheDocument()
+  })
+
+  it('while checking, before a speed is known: estimating time', () => {
+    render(<DocumentRow doc={checked(check({ checked: 1, seconds_left: null }))} />)
+    expect(screen.getByText('1 of 252 passages · estimating time')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
+  })
+
+  it('the bar and its numbers move when the next poll brings new numbers', () => {
+    const { rerender } = render(<DocumentRow doc={checked(check())} />)
+    rerender(<MemoryRouter><DocumentRow doc={checked(check({ checked: 200, seconds_left: 9 }))} /></MemoryRouter>)
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '200')
+    expect(screen.getByText('200 of 252 passages · about 10 s')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['paused_answers', 'Paused while you ask questions'],
+    ['not_responding', 'Check paused: the AI model is not responding. Retrying…'],
+  ] as const)('worker %s: says why it is paused, no bar and no estimate', (worker, text) => {
+    const { container } = render(<DocumentRow doc={checked(check({ worker }))} />)
+    expect(screen.getByText(text)).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(container).not.toHaveTextContent(CHECKING)
+    expect(container).not.toHaveTextContent('passages ·')
+  })
+
+  it('done: today\'s row, no bar and no check line', () => {
+    const { container } = render(<DocumentRow doc={checked(check({ state: 'done', checked: 252, seconds_left: null, worker: 'idle' }))} />)
+    expect(screen.getByText('Ready')).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(container).not.toHaveTextContent('hidden instructions')
+  })
+
+  it('off by the setting: nothing new', () => {
+    const { container } = render(<DocumentRow doc={checked(check({ state: 'off', checked: 0, seconds_left: null, worker: 'off_setting' }))} />)
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(container).not.toHaveTextContent('hidden instructions')
+  })
+
+  it('off because the model changed: says so, no bar', () => {
+    render(<DocumentRow doc={checked(check({ state: 'off', checked: 3, seconds_left: null, worker: 'off_digest' }))} />)
+    expect(screen.getByText('The check for hidden instructions is off: its model changed. PDFs are checked with the basic checks only.')).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+  })
+
+  it('passages that could not be checked: one line, the count from failed_passages, the pages from failed_pages, in any state', () => {
+    const { rerender } = render(<DocumentRow doc={checked(check({ state: 'done', failed_pages: [14], failed_passages: 1, worker: 'idle' }))} />)
+    expect(screen.getByText('1 passage (page 14) could not be checked and is not used in answers.')).toBeInTheDocument()
+    rerender(<MemoryRouter><DocumentRow doc={checked(check({ state: 'done', failed_pages: [14], failed_passages: 2, worker: 'idle' }))} /></MemoryRouter>)
+    expect(screen.getByText('2 passages (page 14) could not be checked and are not used in answers.')).toBeInTheDocument()
+    rerender(<MemoryRouter><DocumentRow doc={checked(check({ failed_pages: [14, 30], failed_passages: 3 }))} /></MemoryRouter>)
+    expect(screen.getByText('3 passages (pages 14 and 30) could not be checked and are not used in answers.')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar')).toBeInTheDocument()   // still checking the rest
+  })
+
+  it('a document still being read shows the reading text, not the check', () => {
+    render(<DocumentRow doc={checked(check(), 'uploaded')} />)
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.queryByText(CHECKING)).toBeNull()
+  })
+
+  it('a backend from before the check sends no check: nothing new', () => {
+    const { container } = render(<DocumentRow doc={doc('indexed')} />)
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(container).not.toHaveTextContent('hidden instructions')
+  })
+})
+
+describe('pollInterval: the Library looks again every 5 s while something is still in progress', () => {
+  const now = Date.parse('2026-11-22T10:01:00Z')                  // a minute after doc()'s created_at
+  const withCheck = (state: DocumentCheck['state'], worker: DocumentCheck['worker'] = 'running'): LibraryDocument =>
+    ({ ...doc('indexed'), check: { state, checked: 1, total: 2, failed_pages: [], failed_passages: 0, seconds_left: null, worker } })
+  it.each([
+    ['no data yet', undefined, false],
+    ['all done', [withCheck('done', 'idle'), doc('indexed')], false],
+    ['check off', [withCheck('off', 'off_digest')], false],
+    ['one still being read', [doc('indexed'), doc('uploaded')], 5000],
+    ['one still being checked', [withCheck('done', 'idle'), withCheck('checking')], 5000],
+    ['checking, paused for answers (it must notice the pause ending)', [withCheck('checking', 'paused_answers')], 5000],
+    ['checking, model not responding (it must notice it come back)', [withCheck('checking', 'not_responding')], 5000],
+  ] as const)('%s', (_name, docs, expected) => {
+    expect(pollInterval(docs as LibraryDocument[] | undefined, now)).toBe(expected)
+  })
+  it('a document stuck reading for over 10 minutes does not keep it polling', () => {
+    expect(pollInterval([doc('uploaded')], now + 60 * 60_000)).toBe(false)
   })
 })

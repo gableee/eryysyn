@@ -48,9 +48,10 @@ def estimate(document_id: uuid.UUID) -> int | None:
 def check_info(document_id: uuid.UUID) -> dict:
     """The `check` object of a document's JSON. The caller has already checked ownership."""
     with pool.connection() as conn:
-        total, checked, pending = conn.execute(
+        total, checked, pending, failed_passages = conn.execute(
             "select count(*), count(*) filter (where judge_state = 'checked'), "
-            "count(*) filter (where judge_state = 'pending') from chunks where document_id = %s",
+            "count(*) filter (where judge_state = 'pending'), count(*) filter (where judge_state = 'failed') "
+            "from chunks where document_id = %s",
             (document_id,),
         ).fetchone()
         failed = conn.execute(
@@ -65,7 +66,8 @@ def check_info(document_id: uuid.UUID) -> dict:
         "state": state,
         "checked": checked,
         "total": total,
-        "failed_pages": [r[0] for r in failed],
+        "failed_pages": [r[0] for r in failed],     # distinct pages, sorted: the page list of the Library line
+        "failed_passages": failed_passages,         # how many passages could not be checked: its count
         "seconds_left": estimate(document_id) if state == "checking" else None,
         "worker": judge_worker.status(),
     }

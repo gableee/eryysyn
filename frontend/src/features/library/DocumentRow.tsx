@@ -1,14 +1,16 @@
-import { CircleAlert, CircleCheck, FileText, LoaderCircle, Trash2 } from 'lucide-react'
+import { CircleAlert, CircleCheck, CirclePause, FileText, LoaderCircle, ShieldOff, ShieldQuestionMark, Trash2 } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { Button } from '../../shared/ui/Button'
 import { InlineConfirm } from '../../shared/ui/InlineConfirm'
 import { readerPath } from '../../shared/readerPath'
-import { pagesText } from '../chat/injectionCopy'
+import {
+  CHECKING_TEXT, JUDGE_OFF_DIGEST, NOT_RESPONDING, pagesText, PAUSED_FOR_ANSWERS, progressText, uncheckedPagesText,
+} from '../chat/injectionCopy'
 import { formatAdded } from './formatAdded'
 import styles from './Library.module.css'
-import type { LibraryDocument, UploadingDocument } from './types'
+import type { DocumentCheck, LibraryDocument, UploadingDocument } from './types'
 
 type Props = { doc: LibraryDocument | UploadingDocument; onRetry?(): void; onDelete?(): void; busy?: boolean }
 
@@ -58,6 +60,7 @@ export function DocumentRow({ doc, onRetry, onDelete, busy = false }: Props) {
       {'flagged_pages' in doc && doc.flagged_pages && doc.flagged_pages.length > 0 && (
         <p className={styles.flagNote}><span className={styles.flagMark} aria-hidden="true">!</span>{pagesText(doc.flagged_pages)}</p>
       )}
+      {'check' in doc && doc.check && <CheckLines check={doc.check} indexed={doc.status === 'indexed'} />}
     </motion.li>
   )
 }
@@ -71,5 +74,49 @@ function Status({ status, stuck }: { status: LibraryDocument['status'] | 'upload
     <span className={`${styles.status} ${styles.statusWide}`} aria-live="polite">
       <LoaderCircle size={16} aria-hidden="true" className={styles.spin} />Uploading and reading… this can take a minute
     </span>
+  )
+}
+
+/**
+ * The background check for hidden instructions, under the row (full width). While it runs: a heading, a bar and the
+ * same numbers as text. Paused: why, and nothing else (no bar, no stale estimate). Done or off by the setting: nothing.
+ * A document still being read shows only the reading status: its check has not really started.
+ */
+function CheckLines({ check, indexed }: { check: DocumentCheck; indexed: boolean }) {
+  const headingId = useId()
+  const paused = check.worker === 'paused_answers' || check.worker === 'not_responding'
+  const percent = check.total > 0 ? Math.min(100, (check.checked / check.total) * 100) : 0
+  const progress = progressText(check.checked, check.total, check.seconds_left)
+  return (
+    <>
+      {indexed && check.state === 'checking' && (paused ? (
+        <p className={styles.checkLine}>
+          {check.worker === 'paused_answers'
+            ? <><CirclePause size={16} aria-hidden="true" className={styles.checkIcon} />{PAUSED_FOR_ANSWERS}</>
+            : <><CircleAlert size={16} aria-hidden="true" className={styles.checkIcon} />{NOT_RESPONDING}</>}
+        </p>
+      ) : (
+        <div className={styles.checking}>
+          <p id={headingId} className={styles.checkLine}>
+            <LoaderCircle size={16} aria-hidden="true" className={`${styles.checkIcon} ${styles.spin}`} />{CHECKING_TEXT}
+          </p>
+          <div className={styles.progressRow}>
+            <div role="progressbar" aria-labelledby={headingId} aria-valuemin={0} aria-valuemax={check.total}
+              aria-valuenow={check.checked} aria-valuetext={progress} className={styles.bar}>
+              <span className={styles.barFill} style={{ width: `${percent}%` }} />
+            </div>
+            <span className={styles.progressText}>{progress}</span>
+          </div>
+        </div>
+      ))}
+      {check.state === 'off' && check.worker === 'off_digest' && (
+        <p className={styles.checkLine}><ShieldOff size={16} aria-hidden="true" className={styles.checkIcon} />{JUDGE_OFF_DIGEST}</p>
+      )}
+      {check.failed_pages.length > 0 && (
+        <p className={styles.checkLine}>
+          <ShieldQuestionMark size={16} aria-hidden="true" className={styles.checkIcon} />{uncheckedPagesText(check.failed_passages, check.failed_pages)}
+        </p>
+      )}
+    </>
   )
 }
