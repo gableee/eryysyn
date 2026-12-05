@@ -758,6 +758,8 @@ def test_answer_model_calls_run_inside_answering(user_a, monkeypatch, worker):
     monkeypatch.setattr(judge_worker, "_digest", True)
     doc = _upload(token, ws, *PAGES)
     try:
+        with pool.connection() as conn:     # judge on: answers use checked passages only (Task 7)
+            conn.execute("update chunks set judge_state = 'checked' where document_id = %s", (doc,))
         seen = []
 
         def generate(system, user):
