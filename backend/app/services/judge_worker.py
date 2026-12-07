@@ -73,6 +73,8 @@ _backoff = BACKOFF_FIRST_SECONDS
 _has_work = False                  # the last claim found a pending passage
 _tripped = False                   # circuit breaker open: the judge itself is broken, no tries are counted
 _bad_chunks: set = set()           # passages with an unusable reply since the last usable one
+_judged_since_refresh = 0          # usable verdicts since the judge was last refreshed (judge.refresh_judge)
+_refresh_failing = False           # the last refresh failed: Ollama only counts as replying again when one works
 
 
 # ------------------------------------------------------------------ what the rest of the app reads
@@ -201,6 +203,9 @@ def _judge_next(document_id: uuid.UUID | None) -> bool:
         return _bad_reply(chunk_id, doc_id, type(exc).__name__)
     seconds = time.perf_counter() - started
     _usable_reply()
+    global _judged_since_refresh
+    with _lock:
+        _judged_since_refresh += 1
 
     with pool.connection() as conn:
         written = conn.execute(
@@ -310,6 +315,31 @@ def _store_bad_reply(chunk_id, doc_id, error: str) -> None:
                     chunk_id, doc_id, row[0], MAX_ATTEMPTS, error)
 
 
+def _refresh_if_due(document_id: uuid.UUID | None = None) -> bool:
+    """After judge.REFRESH_EVERY judged passages, refresh the judge (frees Ollama's prompt cache in host RAM), but
+    only when a passage is waiting (an empty queue would reload bonsai, and maybe push qwen off the GPU, for
+    nothing). Called between passages only. True if it refreshed. A failure raises judge.JudgeUnavailable: the
+    callers treat it as "Ollama not reachable" (back-off), no passage is tried or counted, the refresh stays due,
+    and until a refresh works the digest check does not count as Ollama replying (status stays "not responding")."""
+    global _judged_since_refresh, _refresh_failing
+    with _lock:
+        due = _judged_since_refresh >= judge.REFRESH_EVERY
+    if not due or _claim(document_id) is None:
+        return False
+    try:
+        judge.refresh_judge()
+    except judge.JudgeUnavailable:
+        with _lock:
+            _refresh_failing = True
+        raise
+    with _lock:
+        _judged_since_refresh = 0
+        _refresh_failing = False
+    _replied()
+    log.info("Judge refreshed after %d passages (frees Ollama's prompt cache)", judge.REFRESH_EVERY)
+    return True
+
+
 def judge_one() -> bool:
     """Judge the next pending passage of any document. False when nothing is pending.
     Raises judge.JudgeUnavailable when Ollama is not reachable (no try is counted)."""
@@ -333,6 +363,8 @@ def judge_document_now(document_id: uuid.UUID) -> None:
     backoff = BACKOFF_FIRST_SECONDS
     while True:
         try:
+            if _refresh_if_due(document_id):
+                continue
             if not _judge_next(document_id):
                 return
             failing_since, backoff = None, BACKOFF_FIRST_SECONDS
@@ -382,7 +414,10 @@ def _check_digest() -> None:
             log.error("Judge model %s digest mismatch: expected %s, found %s. The judge is off: PDFs are checked "
                       "with the basic checks only. Fix the model and restart the backend.",
                       judge.JUDGE_MODEL, judge.JUDGE_DIGEST, found or "none (model not installed)")
-    _replied()                              # Ollama answered
+    with _lock:
+        refresh_failing = _refresh_failing
+    if not refresh_failing:                 # Ollama answered; but a refresh that keeps failing is not "back"
+        _replied()
     with _lock:
         _digest = ok
 
@@ -407,6 +442,8 @@ def _step() -> float:
     try:
         if digest is None:
             _check_digest()
+            return 0
+        if _refresh_if_due():            # between passages, never while paused for an answer (checked above)
             return 0
         return 0 if judge_one() else IDLE_POLL_SECONDS
     except judge.JudgeUnavailable as exc:

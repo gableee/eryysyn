@@ -195,3 +195,54 @@ def test_many_spaces_after_angle_bracket_is_fast(monkeypatch):
     content = _user_message(monkeypatch, "<" + " " * 20000 + "text " + "< " * 5000)
     assert time.perf_counter() - start < 0.5
     assert content.count("‹") == 0
+
+
+# ------------------------------------------------------------------ refresh (Ollama's prompt cache in host RAM)
+
+def test_refresh_unloads_the_judge_then_warms_it_up(monkeypatch):
+    """Ollama keeps a prompt cache in host RAM (limit 8 GB) that grows with every judge call until an 8 GB machine
+    kills it; unloading the model frees it. The warm-up takes the reload, so no passage is timed with it."""
+    assert judge.REFRESH_EVERY == 40
+    calls = []
+
+    def fake(url, json=None, timeout=None):
+        calls.append((url.rsplit("/", 1)[-1], json))
+        return FakeResponse(200, {"done": True}) if url.endswith("/api/generate") else _reply("NO")
+
+    monkeypatch.setattr(httpx, "post", fake)
+    judge.refresh_judge()
+    assert calls[0] == ("generate", {"model": judge.JUDGE_MODEL, "keep_alive": 0})
+    assert calls[1][0] == "chat" and judge.WARM_UP_TEXT in calls[1][1]["messages"][1]["content"]
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("unload, warm_up", [
+    (httpx.ConnectError("refused"), _reply("NO")),
+    (FakeResponse(500, {"error": "boom"}), _reply("NO")),
+    (FakeResponse(200, {"done": True}), httpx.ReadTimeout("slow")),
+    (FakeResponse(200, {"done": True}), _reply("MAYBE")),
+    (FakeResponse(200, {"done": True}), FakeResponse(500, {"error": "boom"})),
+])
+def test_any_refresh_failure_is_judge_unavailable(monkeypatch, unload, warm_up):
+    """A failed refresh is about Ollama, never about a passage: callers treat it as 'not reachable'."""
+    def fake(url, json=None, timeout=None):
+        response = unload if url.endswith("/api/generate") else warm_up
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+    monkeypatch.setattr(httpx, "post", fake)
+    with pytest.raises(judge.JudgeUnavailable):
+        judge.refresh_judge()
+
+
+def test_unload_model_asks_ollama_to_unload_that_model(monkeypatch):
+    sent = {}
+    monkeypatch.setattr(httpx, "post", _post_returning(FakeResponse(200, {"done": True}), sent))
+    judge.unload_model("qwen3.5:9b")
+    assert sent["url"].endswith("/api/generate") and sent["json"] == {"model": "qwen3.5:9b", "keep_alive": 0}
+    judge.unload_model()
+    assert sent["json"] == {"model": judge.JUDGE_MODEL, "keep_alive": 0}
+    monkeypatch.setattr(httpx, "post", _post_returning(httpx.ConnectError("refused")))
+    with pytest.raises(judge.JudgeUnavailable):
+        judge.unload_model()

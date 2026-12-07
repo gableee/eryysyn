@@ -93,6 +93,9 @@ def worker(user_a, monkeypatch):
     monkeypatch.setattr(judge, "judge_passage", _never_called)
     monkeypatch.setattr(judge, "digest_ok", lambda: True)
     monkeypatch.setattr(judge_worker, "_installed_digest", lambda: judge.JUDGE_DIGEST)
+    monkeypatch.setattr(judge_worker, "_judged_since_refresh", 0, raising=False)
+    monkeypatch.setattr(judge_worker, "_refresh_failing", False, raising=False)
+    monkeypatch.setattr(judge, "refresh_judge", lambda: _never_called("refresh"), raising=False)
     return clock
 
 
@@ -807,3 +810,136 @@ def test_no_worker_when_the_setting_is_off(monkeypatch):
     with TestClient(app):
         pass
     assert called == []
+
+
+# ------------------------------------------------------------------ refresh: Ollama's prompt cache in host RAM
+
+def _refresh_recorder(calls, judged):
+    def refresh():
+        calls.append(len(judged))
+    return refresh
+
+
+def test_the_worker_refreshes_the_judge_once_after_every_n_judged_passages(user_a, monkeypatch):
+    """judge.REFRESH_EVERY (40) judged passages, then one refresh between passages (here every 3, to stay small)."""
+    assert judge.REFRESH_EVERY == 40
+    token, ws = user_a
+    monkeypatch.setattr(settings, "injection_judge", True)
+    monkeypatch.setattr(judge_worker, "_digest", True)
+    monkeypatch.setattr(judge, "REFRESH_EVERY", 3)
+    judged, refreshes = [], []
+    monkeypatch.setattr(judge, "judge_passage", lambda text: judged.append(text) or False)
+    monkeypatch.setattr(judge, "refresh_judge", _refresh_recorder(refreshes, judged))
+    doc = _upload(token, ws, *PAGES, *PLANTED[::2])                  # 5 passages
+    try:
+        for _ in range(10):
+            judge_worker._step()
+        assert len(judged) == 5 and {r[2] for r in _rows(doc)} == {"checked"}
+        assert refreshes == [3]                                       # exactly one, after the 3rd, before the 4th
+    finally:
+        _delete(token, doc)
+
+
+def test_the_worker_never_refreshes_while_an_answer_is_written_or_cooling_down(user_a, monkeypatch, worker):
+    token, ws = user_a
+    monkeypatch.setattr(settings, "injection_judge", True)
+    monkeypatch.setattr(judge_worker, "_digest", True)
+    monkeypatch.setattr(judge_worker, "_judged_since_refresh", judge.REFRESH_EVERY)   # a refresh is due
+    judged, refreshes = [], []
+    monkeypatch.setattr(judge, "judge_passage", lambda text: judged.append(text) or False)
+    monkeypatch.setattr(judge, "refresh_judge", _refresh_recorder(refreshes, judged))
+    doc = _upload(token, ws, PAGES[0])
+    try:
+        with judge_worker.answering():
+            assert judge_worker._step() == judge_worker.PAUSED_POLL_SECONDS
+        worker.t += 29.0
+        assert judge_worker._step() == judge_worker.PAUSED_POLL_SECONDS
+        assert refreshes == [] and judged == []
+        worker.t += 1.5                                               # the 30 s cooldown is over
+        judge_worker._step()
+        judge_worker._step()
+        assert refreshes == [0] and len(judged) == 1                  # the refresh first, then the passage
+    finally:
+        _delete(token, doc)
+
+
+def test_a_failed_refresh_counts_as_unreachable_and_counts_no_try(user_a, monkeypatch, worker):
+    token, ws = user_a
+    monkeypatch.setattr(settings, "injection_judge", True)
+    monkeypatch.setattr(judge_worker, "_digest", True)
+    monkeypatch.setattr(judge_worker, "_judged_since_refresh", judge.REFRESH_EVERY)
+    tries = []
+
+    def refresh_down():
+        tries.append(1)
+        raise judge.JudgeUnavailable("ConnectError")
+
+    monkeypatch.setattr(judge, "refresh_judge", refresh_down)       # judge_passage stays _never_called
+    doc = _upload(token, ws, *PAGES)
+    try:
+        waits = [judge_worker._step() for _ in range(3)]
+        assert waits == [5, 10, 20]                                   # the back-off of an unreachable Ollama
+        assert len(tries) == 3
+        assert {(r[2], r[4]) for r in _rows(doc)} == {("pending", 0)}  # no passage tried, nothing counted
+        worker.t += judge_worker.NOT_RESPONDING_SECONDS
+        assert judge_worker.status() == "not_responding"
+
+        judged = []
+        monkeypatch.setattr(judge, "refresh_judge", lambda: None)    # Ollama is back
+        monkeypatch.setattr(judge, "judge_passage", lambda text: judged.append(text) or False)
+        for _ in range(6):
+            judge_worker._step()
+        assert len(judged) == 3 and {r[2] for r in _rows(doc)} == {"checked"}
+    finally:
+        _delete(token, doc)
+
+
+def test_judge_document_now_refreshes_too(user_a, monkeypatch):
+    token, ws = user_a
+    monkeypatch.setattr(judge, "REFRESH_EVERY", 2)
+    judged, refreshes = [], []
+    monkeypatch.setattr(judge, "judge_passage", lambda text: judged.append(text) or False)
+    monkeypatch.setattr(judge, "refresh_judge", _refresh_recorder(refreshes, judged))
+    doc = _upload(token, ws, *PAGES)
+    try:
+        judge_worker.judge_document_now(uuid.UUID(doc))
+        assert len(judged) == 3 and refreshes == [2]
+    finally:
+        _delete(token, doc)
+
+
+def test_a_refresh_that_keeps_failing_stays_not_responding_past_the_digest_re_check(user_a, monkeypatch, worker):
+    """Ollama answers its model list (the digest check passes) but the refresh keeps failing (e.g. the reload is
+    killed for lack of memory): the Library must keep saying "not responding", never flap back to "running"."""
+    token, ws = user_a
+    monkeypatch.setattr(settings, "injection_judge", True)
+    monkeypatch.setattr(judge_worker, "_digest", True)
+    monkeypatch.setattr(judge_worker, "_judged_since_refresh", judge.REFRESH_EVERY)
+    digest_checks = []
+    monkeypatch.setattr(judge, "digest_ok", lambda: digest_checks.append(1) or True)
+
+    def refresh_down():
+        raise judge.JudgeUnavailable("warm-up killed")
+
+    monkeypatch.setattr(judge, "refresh_judge", refresh_down)       # judge_passage stays _never_called
+    doc = _upload(token, ws, *PAGES)
+    try:
+        statuses = []
+        while worker.t < 1000.0 + 400:
+            worker.t += judge_worker._step()
+            statuses.append((worker.t - 1000.0, judge_worker.status()))
+        assert digest_checks                                          # the re-check after 60 s did happen
+        late = [status for t, status in statuses if t >= judge_worker.NOT_RESPONDING_SECONDS + 15]
+        assert late and set(late) == {"not_responding"}
+        assert {(r[2], r[4]) for r in _rows(doc)} == {("pending", 0)}
+    finally:
+        _delete(token, doc)
+
+
+def test_no_refresh_when_nothing_is_pending(monkeypatch):
+    """A refresh with an empty queue would reload bonsai (and could push qwen off the GPU) for nothing."""
+    monkeypatch.setattr(settings, "injection_judge", True)
+    monkeypatch.setattr(judge_worker, "_digest", True)
+    monkeypatch.setattr(judge_worker, "_judged_since_refresh", judge.REFRESH_EVERY)   # due; refresh_judge fails if called
+    assert judge_worker._step() == judge_worker.IDLE_POLL_SECONDS
+    assert judge_worker._judged_since_refresh == judge.REFRESH_EVERY                 # still due for the next upload

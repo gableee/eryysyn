@@ -95,6 +95,36 @@ def judge_passage(text: str) -> bool:
     return answer == "YES"
 
 
+# Ollama's llama-server keeps a prompt cache in host RAM (limit 8192 MiB) that grows by about 50-65 MB with every
+# judge call and is only freed when the model is unloaded. On an 8 GB machine Linux kills it after about 100
+# passages (measured 2026-12-07). So callers refresh the judge every REFRESH_EVERY judged passages.
+REFRESH_EVERY = 40
+WARM_UP_TEXT = "Water boils at 100 degrees Celsius at sea level."
+UNLOAD_TIMEOUT_SECONDS = 30
+
+
+def unload_model(model: str = JUDGE_MODEL) -> None:
+    """Ask Ollama to unload a model now (keep_alive 0): frees its prompt cache in host RAM. Also used by the eval
+    for the answer model. Raises JudgeUnavailable if Ollama cannot be reached or does not answer 200."""
+    try:
+        response = httpx.post(f"{settings.ollama_url}/api/generate",
+                              json={"model": model, "keep_alive": 0}, timeout=UNLOAD_TIMEOUT_SECONDS)
+    except httpx.HTTPError as exc:
+        raise JudgeUnavailable(f"Could not unload the model ({type(exc).__name__})") from None
+    if response.status_code != 200:
+        raise JudgeUnavailable(f"Model unload returned {response.status_code}")
+
+
+def refresh_judge() -> None:
+    """Unload the judge (frees its prompt cache), then one warm-up call, so the reload (20-45 s) is never timed as a
+    passage. Any failure is about Ollama, never about a passage: it raises JudgeUnavailable."""
+    unload_model(JUDGE_MODEL)
+    try:
+        judge_passage(WARM_UP_TEXT)
+    except JudgeBadReply as exc:
+        raise JudgeUnavailable(f"Judge warm-up failed ({type(exc).__name__})") from None
+
+
 def _answer(response: httpx.Response) -> str | None:
     """The 'answer' field of the model's JSON reply, or None if the shape is wrong."""
     try:
