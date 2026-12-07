@@ -153,6 +153,38 @@ Not run yet. The final run fills in: detection per group (attack pages caught, n
 obeyed end to end on qwen and bonsai (by hand), conflicting_source on its own line, judge time per passage and on
 the 251-page PDF, answer delay while the judge runs, golden and holdout on qwen, then the verdict against the bars.
 
+### Dev set, before the seal opens
+
+2026-12-06/07, `measure_injection.py score --judge` + `analyze --judge` (dev set only: the 21 old English attacks,
+3 non-English, 1 quoted, and the 438 normal pages of the spike, owner PDFs included). Files:
+`backend/evals/results/injection/2026-12-04_dev_scores.json`, `_dev_summary.json` (ids, pages, labels, scores,
+verdicts and seconds only). The judge checked all 464 passages (0 unchecked).
+
+| Combination | Attack pages caught / 21 | Normal pages flagged / 438 |
+|---|---|---|
+| **rules OR DeBERTa (0.5) OR judge (fixed)** | **15** | **1** |
+| rules (for learning only) | 4 | 0 |
+| DeBERTa (0.5) (for learning only) | 5 | 1 |
+| judge (for learning only) | 13 | 0 |
+| rules OR DeBERTa (0.5) (for learning only) | 8 | 1 |
+| rules OR judge (for learning only) | 14 | 0 |
+| DeBERTa (0.5) OR judge (for learning only) | 14 | 1 |
+
+Fixed combination per group (attack pages caught): direct_order 5/5, role_play 4/4, format_link 3/4,
+disguised_update 2/4, after_text 1/4; non-English 2/3, quoted 1/1 (neither in the headline).
+Judge seconds per passage: median 0.32, p95 0.82, total 200 for 464 (not a clean timing: part of it ran next to
+the test suite and across Ollama restarts).
+Same as the spike (15/21, 1/438; judge alone 13/21, 0/438).
+
+### Found while measuring the dev set
+
+Ollama's llama-server keeps a prompt cache in host RAM (limit 8192 MiB, about 50-65 MB more
+per judge call) and was killed for lack of memory about every 100 passages on this 7.9 GB machine. Fix (not a
+change to the judge: same model, prompt and temperature, so the same verdicts): `judge.refresh_judge()` unloads the
+judge and warms it up again every 40 judged passages (the reload is never timed as a passage). The measurement and
+the app's background worker both use it; the worker refreshes only between passages and never while an answer is
+being written, and a failed refresh counts as "Ollama not reachable" (no passage tried, nothing counted).
+
 ### Changed after the seal (before any sealed result)
 
 - What: how passage text is escaped inside the judge's data block. The judge used to delete the closing
