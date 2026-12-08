@@ -18,8 +18,9 @@ class Settings(BaseSettings):
     claim_check_warm_up: bool = True
 
     # Ask the local judge model whether a PDF passage holds a hidden instruction for an AI (app/rag/judge.py).
-    # INJECTION_JUDGE=false turns it off (the tests do, in tests/conftest.py).
-    injection_judge: bool = True
+    # OFF by default: it did not pass the sealed test (docs/experiments/2026-12-04-injection-judge.md).
+    # INJECTION_JUDGE=true turns it on.
+    injection_judge: bool = False
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

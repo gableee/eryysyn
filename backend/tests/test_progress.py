@@ -127,10 +127,14 @@ def test_failed_passages_counts_passages_not_pages(user_a):
 def test_state_off_when_the_judge_is_disabled(user_a, monkeypatch):
     doc = _upload(user_a, *PAGES)["id"]
     try:
+        _set(doc, "failed", None, "page = 1")            # left over from a time the judge was on
+        assert _listed(user_a, doc)["check"]["failed_pages"] == [1]
         monkeypatch.setattr(judge_worker, "enabled", lambda: False)
         monkeypatch.setattr(judge_worker, "status", lambda: "off_setting")
         c = _listed(user_a, doc)["check"]
         assert c["state"] == "off" and c["worker"] == "off_setting" and c["seconds_left"] is None
+        # judge off: answers DO use those passages, so the Library must not say they are not used
+        assert c["failed_pages"] == [] and c["failed_passages"] == 0
     finally:
         _delete(user_a, doc)
 

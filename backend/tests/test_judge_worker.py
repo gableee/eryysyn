@@ -802,6 +802,12 @@ def test_startup_runs_the_worker_in_a_daemon_thread_and_shutdown_stops_it(monkey
     assert seen["stop"].is_set() and seen["daemon"] is True
 
 
+def test_the_judge_is_off_unless_the_setting_turns_it_on():
+    """The sealed test did not pass (docs/experiments/2026-12-04-injection-judge.md), so it ships off."""
+    default = Settings.model_fields["injection_judge"].default
+    assert default is False
+
+
 def test_no_worker_when_the_setting_is_off(monkeypatch):
     called = []
     monkeypatch.setattr(judge_worker, "run", lambda stop: called.append(1))

@@ -60,6 +60,7 @@ def check_info(document_id: uuid.UUID) -> dict:
         ).fetchall()
     if not judge_worker.enabled():
         state = "off"
+        failed, failed_passages = [], 0     # judge off: answers use those passages, so never report them as unused
     else:
         state = "checking" if pending else "done"
     return {
