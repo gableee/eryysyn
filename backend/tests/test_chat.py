@@ -135,7 +135,8 @@ def test_refusal_or_no_valid_citation_gives_a_clean_refusal(chat, monkeypatch, r
     monkeypatch.setattr(llm_client, "generate", fake(reply))
     body = ask(token, conv).json()
     assert body == {"message_id": body["message_id"], "answer": REFUSAL, "refused": True,
-                    "search_question": QUESTION, "citations": [], "check": None, "flagged_sources": []}
+                    "search_question": QUESTION, "citations": [], "check": None, "flagged_sources": [],
+                    "checking_sources": []}
 
 
 def test_empty_workspace_refuses_without_calling_the_model(monkeypatch):
@@ -935,8 +936,8 @@ def test_a_flagged_passage_never_reaches_the_model_and_its_note_is_saved(flagged
     # Only page 1 (not scanned = used as before) is shown; the flagged pages 2 and 3 never are.
     assert '<passage n="1" file="facts.pdf" page="1">' in seen["user"] and 'n="2"' not in seen["user"]
     assert "Great Depression" not in seen["user"] and "Volcanoes" not in seen["user"]
-    expected = [{"n": None, "filename": "facts.pdf", "page": 2},       # left out, best first
-                {"n": None, "filename": "facts.pdf", "page": 3}]
+    expected = [{"n": None, "filename": "facts.pdf", "page": 2, "reason": "flagged"},       # left out, best first
+                {"n": None, "filename": "facts.pdf", "page": 3, "reason": "flagged"}]
     assert body["refused"] is False and body["flagged_sources"] == expected
     assert _saved_flagged(body["message_id"]) == [(0, None, "facts.pdf", 2), (1, None, "facts.pdf", 3)]
     messages = client.get(f"/conversations/{conv}", headers=auth(token)).json()["messages"]
@@ -948,7 +949,8 @@ def test_a_refusal_also_keeps_the_left_out_notes(flagged_chat, monkeypatch):
     token, _, conv = flagged_chat
     monkeypatch.setattr(llm_client, "generate", fake(REFUSAL))
     body = ask(token, conv).json()
-    expected = [{"n": None, "filename": "facts.pdf", "page": 2}, {"n": None, "filename": "facts.pdf", "page": 3}]
+    expected = [{"n": None, "filename": "facts.pdf", "page": 2, "reason": "flagged"},
+                {"n": None, "filename": "facts.pdf", "page": 3, "reason": "flagged"}]
     assert body["refused"] is True and body["flagged_sources"] == expected
     assert _saved_flagged(body["message_id"]) == [(0, None, "facts.pdf", 2), (1, None, "facts.pdf", 3)]
     messages = client.get(f"/conversations/{conv}", headers=auth(token)).json()["messages"]
@@ -997,7 +999,8 @@ def test_left_out_notes_survive_document_deletion(monkeypatch):
     try:
         monkeypatch.setattr(llm_client, "generate", fake("It crashed [1]."))
         posted = ask(token, conv).json()["flagged_sources"]   # every page flagged: a refusal with 3 notes
-        assert len(posted) == 3 and posted[0] == {"n": None, "filename": "facts.pdf", "page": 2}
+        assert len(posted) == 3 and posted[0] == {"n": None, "filename": "facts.pdf", "page": 2,
+                                                 "reason": "flagged"}
         assert sorted(f["page"] for f in posted[1:]) == [1, 3] and all(f["n"] is None for f in posted)
         assert client.delete(f"/documents/{doc}", headers=auth(token)).status_code == 204
         after = client.get(f"/conversations/{conv}", headers=auth(token)).json()["messages"][1]["flagged_sources"]
@@ -1042,7 +1045,7 @@ def test_user_b_never_gets_notes_or_passages_from_user_a_flagged_chunks(env, fla
 
 def _hit(page, filename="law.pdf", score=0.9, flagged=False):
     return SimpleNamespace(chunk_id=uuid.uuid4(), document_id=uuid.uuid4(), filename=filename, page=page,
-                           text=f"Text of page {page}.", score=score, flagged=flagged)
+                           text=f"Text of page {page}.", score=score, flagged=flagged, unchecked=None)
 
 
 def test_left_out_notes_name_each_page_once_and_at_most_k(chat, monkeypatch):
@@ -1068,3 +1071,242 @@ def test_a_refusal_also_gets_deduped_and_capped_notes(chat, monkeypatch):
     body = ask(token, conv).json()
     assert body["refused"] is True
     assert [f["page"] for f in body["flagged_sources"]] == [2, 3, 4, 5, 6]
+
+
+# ---------------------------------------------------------------------------------------------
+# Answers wait for the judge (injection judge Task 7, spec decisions 5 and 7, builder's call 4): with the judge on,
+# only checked, unflagged chunks reach the model. A pending chunk that would have been used gives a "still being
+# checked" note per file (with the time left, live only); a failed one an "unchecked" note per page.
+# ---------------------------------------------------------------------------------------------
+
+def _set_judge(ws, states: dict[int, str]):
+    """Set the env document's judge state per page ('pending' | 'checked' | 'failed')."""
+    with pool.connection() as conn:
+        for page, state in states.items():
+            conn.execute("update chunks set judge_state = %s where workspace_id = %s and page = %s",
+                         (state, ws, page))
+
+
+@pytest.fixture
+def judge_on(env, monkeypatch):
+    """The judge setting on (answers use judged chunks only), a fixed time estimate, and a way to set states per
+    page. Every page back to 'pending' (what an upload stores) after the test."""
+    from app.services import judge_worker, progress
+    _, ws = env
+    estimates = []
+    monkeypatch.setattr(judge_worker, "enabled", lambda: True)
+    monkeypatch.setattr(progress, "estimate", lambda doc: estimates.append(doc) or 40)
+    yield SimpleNamespace(set=lambda s: _set_judge(ws, s), estimates=estimates)
+    _set_judge(ws, {1: "pending", 2: "pending", 3: "pending"})
+
+
+def _saved_checking(message_id):
+    with pool.connection() as conn:
+        return conn.execute(
+            "select position, filename from message_checking_sources where message_id = %s order by position",
+            (message_id,)).fetchall()
+
+
+def _saved_reasons(message_id):
+    with pool.connection() as conn:
+        return conn.execute(
+            "select page, reason from message_flagged_sources where message_id = %s order by position",
+            (message_id,)).fetchall()
+
+
+def test_judge_on_a_pending_chunk_never_reaches_the_model_and_its_file_gets_one_note(chat, judge_on, monkeypatch):
+    token, _, conv = chat
+    judge_on.set({1: "checked", 2: "pending", 3: "pending"})
+    seen = {}
+    monkeypatch.setattr(llm_client, "generate", fake("Plants make sugar [1].", seen))
+    body = ask(token, conv).json()
+    assert '<passage n="1" file="facts.pdf" page="1">' in seen["user"] and 'n="2"' not in seen["user"]
+    assert "Great Depression" not in seen["user"] and "Volcanoes" not in seen["user"]
+    # Two pending pages of ONE file: one note, with the time left (asked once per file).
+    assert body["refused"] is False and body["flagged_sources"] == []
+    assert body["checking_sources"] == [{"filename": "facts.pdf", "seconds_left": 40}]
+    assert len(judge_on.estimates) == 1
+    assert _saved_checking(body["message_id"]) == [(0, "facts.pdf")]
+    # Reopened: the saved note, without a time.
+    messages = client.get(f"/conversations/{conv}", headers=auth(token)).json()["messages"]
+    assert [m["checking_sources"] for m in messages] == [[], [{"filename": "facts.pdf"}]]
+
+
+def test_judge_on_a_failed_chunk_gets_an_unchecked_note_with_its_page(chat, judge_on, monkeypatch):
+    token, ws, conv = chat
+    judge_on.set({1: "checked", 2: "failed", 3: "checked"})
+    seen = {}
+    monkeypatch.setattr(llm_client, "generate", fake("Plants make sugar [1].", seen))
+    body = ask(token, conv).json()
+    assert "Great Depression" not in seen["user"] and "Volcanoes" in seen["user"]
+    expected = [{"n": None, "filename": "facts.pdf", "page": 2, "reason": "unchecked"}]
+    assert body["flagged_sources"] == expected and body["checking_sources"] == []
+    assert _saved_reasons(body["message_id"]) == [(2, "unchecked")]
+    messages = client.get(f"/conversations/{conv}", headers=auth(token)).json()["messages"]
+    assert messages[1]["flagged_sources"] == expected and messages[1]["checking_sources"] == []
+
+
+def test_judge_on_every_match_pending_or_failed_is_a_refusal_without_a_model_call(chat, judge_on, monkeypatch):
+    token, _, conv = chat
+    judge_on.set({1: "pending", 2: "pending", 3: "failed"})
+
+    def must_not_run(system, user):
+        raise AssertionError("the model was called with unchecked passages")
+    monkeypatch.setattr(llm_client, "generate", must_not_run)
+    body = ask(token, conv).json()
+    assert body["refused"] is True and body["answer"] == REFUSAL and body["citations"] == []
+    assert body["checking_sources"] == [{"filename": "facts.pdf", "seconds_left": 40}]
+    assert body["flagged_sources"] == [{"n": None, "filename": "facts.pdf", "page": 3, "reason": "unchecked"}]
+    assert _saved_checking(body["message_id"]) == [(0, "facts.pdf")]
+    assert _saved_reasons(body["message_id"]) == [(3, "unchecked")]
+    reopened = client.get(f"/conversations/{conv}", headers=auth(token)).json()["messages"][1]
+    assert reopened["checking_sources"] == [{"filename": "facts.pdf"}] and "seconds_left" not in str(reopened)
+
+
+def test_judge_on_a_flagged_chunk_is_flagged_whatever_its_judge_state(chat, judge_on, flags, monkeypatch):
+    """Flagged wins: a flagged chunk is never used, even after its check, so its note says "flagged"."""
+    token, _, conv = chat
+    judge_on.set({1: "checked", 2: "failed", 3: "pending"})
+    flags({2: True, 3: True})
+    monkeypatch.setattr(llm_client, "generate", fake("Plants make sugar [1]."))
+    body = ask(token, conv).json()
+    assert [(f["page"], f["reason"]) for f in body["flagged_sources"]] == [
+        (p, "flagged") for p in _ranked_pages(chat[1]) if p != 1]
+    assert body["checking_sources"] == []
+
+
+def test_judge_on_unusable_chunks_ranked_below_the_kth_checked_one_get_no_note(env, judge_on):
+    from app.services.retrieval import search_for_answer
+    _, ws = env
+    r = _ranked_pages(ws)
+    judge_on.set({r[0]: "checked", r[1]: "checked", r[2]: "pending"})
+    hits, left_out = search_for_answer(uuid.UUID(ws), QUESTION, 1)
+    assert [h.page for h in hits] == [r[0]] and left_out == []
+    judge_on.set({r[0]: "pending", r[1]: "checked", r[2]: "failed"})
+    hits, left_out = search_for_answer(uuid.UUID(ws), QUESTION, 1)
+    assert [h.page for h in hits] == [r[1]] and [(h.page, h.unchecked) for h in left_out] == [(r[0], "pending")]
+    assert hits[0].unchecked is None and left_out[0].text is None
+    # Fewer than k checked chunks: every unusable one was passed over, best first.
+    hits, left_out = search_for_answer(uuid.UUID(ws), QUESTION, 5)
+    assert [(h.page, h.unchecked) for h in left_out] == [(r[0], "pending"), (r[2], "failed")]
+
+
+def test_judge_off_pending_and_failed_chunks_are_used_as_today(env, monkeypatch):
+    """Builder's call 1: with the judge off, answers ignore the judge state."""
+    from app.services import judge_worker
+    from app.services.retrieval import search_chunks, search_for_answer
+    _, ws = env
+    monkeypatch.setattr(judge_worker, "enabled", lambda: False)
+    try:
+        _set_judge(ws, {1: "failed", 2: "pending", 3: "pending"})
+        hits, left_out = search_for_answer(uuid.UUID(ws), QUESTION, 5)
+        assert hits == search_chunks(uuid.UUID(ws), QUESTION, 5) and left_out == []
+    finally:
+        _set_judge(ws, {1: "pending", 2: "pending", 3: "pending"})
+
+
+def test_judge_on_a_page_both_flagged_and_failed_gets_one_flagged_note(env, judge_on):
+    """The flagged and failed notes share the per-page cut: one note per (file, page), "flagged" winning. The page's
+    worst-ranked chunk is the flagged one, so the per-page choice must put flagged first, not just take the closest."""
+    from app.services.retrieval import search_chunks, search_for_answer
+    token, ws = env
+    judge_on.set({1: "checked", 2: "checked", 3: "checked"})   # FIRST: it sets every page-1 chunk of the workspace
+    long_page = " ".join(f"Line {i}: the stock market crash of 1929 hit bank number {i} hard." for i in range(25))
+    up = client.post(f"/workspaces/{ws}/documents", headers=auth(token),
+                     files={"file": ("mixed.pdf", make_pdf(long_page), "application/pdf")})
+    doc = up.json()["id"]
+    try:
+        assert up.json()["status"] == "indexed"
+        ranked = [h for h in search_chunks(uuid.UUID(ws), QUESTION, 500) if str(h.document_id) == doc]
+        assert len(ranked) >= 2 and len({h.page for h in ranked}) == 1          # one page, several chunks
+        worst = ranked[-1]                                                      # the farthest chunk of the page
+        with pool.connection() as conn:
+            conn.execute("update chunks set judge_state = 'failed' where document_id = %s", (doc,))
+            conn.execute("update chunks set injection_flag = true where id = %s", (worst.chunk_id,))
+            # The page really is mixed: exactly one flagged chunk and unflagged failed chunks, all closer than it.
+            states = conn.execute(
+                "select coalesce(injection_flag, false), judge_state, count(*) from chunks where document_id = %s "
+                "group by 1, 2 order by 1", (doc,)).fetchall()
+        assert states == [(False, "failed", len(ranked) - 1), (True, "failed", 1)]
+        hits, left_out = search_for_answer(uuid.UUID(ws), QUESTION, 5)
+        assert len(hits) == 3                                                   # facts.pdf, all checked: no bound
+        mixed = [h for h in left_out if h.filename == "mixed.pdf"]
+        assert len(mixed) == 1 and mixed[0].flagged and mixed[0].unchecked is None
+        assert mixed[0].chunk_id == worst.chunk_id                              # named by its flagged chunk
+        assert mixed[0].score == pytest.approx(ranked[0].score)                 # ranked by the page's best chunk
+        notes = chat_service.left_out_notes(left_out)
+        assert [(n.filename, n.reason) for n in notes if n.filename == "mixed.pdf"] == [("mixed.pdf", "flagged")]
+    finally:
+        client.delete(f"/documents/{doc}", headers=auth(token))
+
+
+def _pending(document_id, filename, page=1):
+    return SimpleNamespace(chunk_id=uuid.uuid4(), document_id=document_id, filename=filename, page=page,
+                           text=None, score=0.9, flagged=False, unchecked="pending")
+
+
+def test_checking_notes_are_one_per_file_at_most_k_and_failed_share_the_page_cut(chat, monkeypatch):
+    from app.services import progress
+    token, _, conv = chat
+    docs = [uuid.uuid4() for _ in range(7)]
+    left_out = [_pending(docs[0], "a.pdf", 1), _pending(docs[0], "a.pdf", 2)]            # one file, two pages
+    left_out += [_pending(d, f"f{i}.pdf") for i, d in enumerate(docs[1:], start=1)]       # 6 more files
+    failed = [SimpleNamespace(**{**vars(_hit(p, flagged=False)), "unchecked": "failed"}) for p in (4, 4, 5)]
+    flagged = [SimpleNamespace(**{**vars(_hit(p, flagged=True)), "unchecked": None}) for p in (6, 7, 8, 9)]
+    left_out += failed + flagged
+    asked = []
+    monkeypatch.setattr(progress, "estimate", lambda d: asked.append(d) or None)
+    monkeypatch.setattr(chat_service, "search_for_answer", lambda w, q, k: ([], left_out))
+    body = ask(token, conv).json()
+    assert body["refused"] is True
+    assert body["checking_sources"] == [{"filename": f, "seconds_left": None}
+                                        for f in ["a.pdf", "f1.pdf", "f2.pdf", "f3.pdf", "f4.pdf"]]
+    assert asked == docs[:5]                                                   # once per file, only those shown
+    assert [(f["page"], f["reason"]) for f in body["flagged_sources"]] == [
+        (4, "unchecked"), (5, "unchecked"), (6, "flagged"), (7, "flagged"), (8, "flagged")]   # one cut of k = 5
+    assert _saved_checking(body["message_id"]) == [(i, f) for i, f in
+                                                   enumerate(["a.pdf", "f1.pdf", "f2.pdf", "f3.pdf", "f4.pdf"])]
+
+
+def test_judge_on_user_b_never_gets_notes_or_passages_from_user_a_pending_chunks(env, judge_on, monkeypatch):
+    """The ownership wall holds for the new queries too: A's pending (and failed) chunks never give B a note,
+    a time estimate or a passage. B's workspace is empty, so the fewer-than-k branch (no score bound) runs."""
+    from app.services.retrieval import search_for_answer
+    judge_on.set({1: "failed", 2: "pending", 3: "pending"})                  # A's pages: nothing checked
+    token_b = _b()
+    ws_b = client.get("/workspaces", headers=auth(token_b)).json()[0]["id"]
+    assert search_for_answer(uuid.UUID(ws_b), QUESTION, 5) == ([], [])
+    conv = client.post(f"/workspaces/{ws_b}/conversations", headers=auth(token_b), json={}).json()["id"]
+    try:
+        def must_not_run(system, user):
+            raise AssertionError("the model was called with another user's passages")
+        monkeypatch.setattr(llm_client, "generate", must_not_run)
+        r = ask(token_b, conv)
+        assert r.status_code == 201
+        body = r.json()
+        assert body["refused"] is True and body["checking_sources"] == [] and body["flagged_sources"] == []
+        assert "facts.pdf" not in r.text and judge_on.estimates == []
+        reopened = client.get(f"/conversations/{conv}", headers=auth(token_b)).json()["messages"][1]
+        assert reopened["checking_sources"] == [] and reopened["flagged_sources"] == []
+    finally:
+        client.delete(f"/conversations/{conv}", headers=auth(token_b))
+
+
+def test_judge_on_the_answer_call_runs_inside_answering(chat, judge_on, monkeypatch):
+    from app.services import judge_worker
+    token, _, conv = chat
+    judge_on.set({1: "checked", 2: "checked", 3: "checked"})
+    inside = []
+    monkeypatch.setattr(llm_client, "generate",
+                        lambda system, user: inside.append(judge_worker._answers_in_flight) or "Crash [1].")
+    body = ask(token, conv).json()
+    assert inside == [1] and judge_worker._answers_in_flight == 0
+    assert body["refused"] is False and body["checking_sources"] == [] and body["flagged_sources"] == []
+
+
+def test_old_answers_have_no_checking_sources(chat):
+    token, _, conv = chat
+    with pool.connection() as conn:
+        _insert_turn(conn, conv, "old?", "Old?")           # like an answer saved before migration 007
+    messages = client.get(f"/conversations/{conv}", headers=auth(token)).json()["messages"]
+    assert [m["checking_sources"] for m in messages] == [[], []]

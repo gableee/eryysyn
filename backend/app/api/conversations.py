@@ -80,11 +80,18 @@ def _citation_json(n, chunk_id, document_id, filename, page, excerpt) -> dict:
     }
 
 
-def _flagged_json(n, filename, page) -> dict:
-    """A matching passage flagged at upload and left out of the answer (decision 13): n is None, the note names
-    the file and page. A number in n = an answer saved before decision 13 that showed and cited it as [n].
-    Copied with the answer: it stays after the document is deleted."""
-    return {"n": n, "filename": filename, "page": page}
+def _flagged_json(n, filename, page, reason) -> dict:
+    """A matching passage left out of the answer (decision 13): n is None, the note names the file and page.
+    reason "flagged" = a scan or the judge flagged it; "unchecked" = the judge could not check it. A number in n =
+    an answer saved before decision 13 that showed and cited it as [n]. Copied with the answer: it stays after
+    the document is deleted. The frontend owns the wording."""
+    return {"n": n, "filename": filename, "page": page, "reason": reason}
+
+
+def _checking_json(filename) -> dict:
+    """A file whose matching passages were still being checked by the judge, so the answer did not use them.
+    Saved without a time (builder's call 4); the live reply adds "seconds_left"."""
+    return {"filename": filename}
 
 
 def _claim_json(k, start, end, text, cites, supported) -> dict:
@@ -161,9 +168,16 @@ def get_conversation(
         ).fetchall()
         # Same wall again. In retrieval order (position), as the model saw them.
         flagged = conn.execute(
-            "select fs.message_id, fs.n, fs.filename, fs.page "
+            "select fs.message_id, fs.n, fs.filename, fs.page, fs.reason "
             "from message_flagged_sources fs join messages m on m.id = fs.message_id "
             "where m.conversation_id = %s order by fs.position",
+            (conversation_id,),
+        ).fetchall()
+        # Same wall again: the "still being checked" notes.
+        checking = conn.execute(
+            "select cs.message_id, cs.filename "
+            "from message_checking_sources cs join messages m on m.id = cs.message_id "
+            "where m.conversation_id = %s order by cs.position",
             (conversation_id,),
         ).fetchall()
 
@@ -177,6 +191,9 @@ def get_conversation(
     flagged_by_message: dict[uuid.UUID, list[dict]] = {}
     for message_id, *fields in flagged:
         flagged_by_message.setdefault(message_id, []).append(_flagged_json(*fields))
+    checking_by_message: dict[uuid.UUID, list[dict]] = {}
+    for message_id, *fields in checking:
+        checking_by_message.setdefault(message_id, []).append(_checking_json(*fields))
 
     return {
         **_conversation_json(conv),
@@ -192,6 +209,8 @@ def get_conversation(
                 "check": _check_json(m[6], claims_by_message.get(m[0], [])),
                 # [] for questions, refusals, clean answers and answers saved before migration 006
                 "flagged_sources": flagged_by_message.get(m[0], []),
+                # [] unless the judge was still checking a matching file (and before migration 007)
+                "checking_sources": checking_by_message.get(m[0], []),
             }
             for m in messages
         ],
@@ -260,5 +279,9 @@ def ask_question(
             result.check.state,
             [_claim_json(c.k, c.start, c.end, c.text, c.cites, c.supported) for c in result.check.claims],
         ) if result.check else None,
-        "flagged_sources": [_flagged_json(f.n, f.filename, f.page) for f in result.flagged_sources],
+        "flagged_sources": [_flagged_json(f.n, f.filename, f.page, f.reason) for f in result.flagged_sources],
+        # Live only: the time left (None = no estimate yet). A reopened chat has the file name only.
+        "checking_sources": [
+            {**_checking_json(c.filename), "seconds_left": c.seconds_left} for c in result.checking_sources
+        ],
     }

@@ -9,6 +9,7 @@ Two parts:
 import logging
 import uuid
 from dataclasses import dataclass, field
+from typing import Literal
 
 from psycopg.types.json import Jsonb
 
@@ -19,6 +20,8 @@ from app.rag.prompt import DATAMARK, DATAMARK_STRICT, REFUSAL, build_prompt, pic
 from app.rag import rewrite
 from app.rag.rewrite import HISTORY_TURNS, History, build_rewrite_prompt, clean_rewrite
 from app.services import claim_check   # the MODULE: tests swap check_answer (or its model) for a fake
+from app.services import judge_worker  # answering(): the background judge waits while the model writes
+from app.services import progress      # the MODULE: tests swap estimate() for a fake
 from app.services.claim_check import AnswerCheck
 from app.services.retrieval import DEFAULT_K, SearchHit, search_for_answer
 
@@ -41,13 +44,24 @@ class Citation:
 
 @dataclass(frozen=True)
 class FlaggedSource:
-    """A matching passage whose chunk was flagged at upload, so it was left out of the answer (decision 13).
-    Saved under answers AND refusals: the note says why it is missing. Rows saved before decision 13 may have
-    a number in n (a flagged passage the model was shown and cited); new rows never do."""
+    """A matching passage left out of the answer, named by file and page (decision 13). Saved under answers AND
+    refusals: the note says why it is missing. Rows saved before decision 13 may have a number in n (a flagged
+    passage the model was shown and cited); new rows never do."""
     position: int                   # rank among the notes (0 = the best match)
     n: int | None                   # always None now: the passage has no [n], the note names file and page
     filename: str
     page: int
+    # "flagged" = a scan or the judge flagged it; "unchecked" = the judge could not check it (judge decision 7).
+    reason: Literal["flagged", "unchecked"] = "flagged"
+
+
+@dataclass(frozen=True)
+class CheckingSource:
+    """A file whose matching passages were still waiting for the judge, so they were left out of the answer
+    (judge decision 5). One per file. Saved without the time (builder's call 4): only the live reply has it."""
+    position: int                   # rank among these notes (0 = the file with the best match)
+    filename: str
+    seconds_left: int | None        # progress.estimate when the answer was written; None = no estimate yet
 
 
 @dataclass(frozen=True)
@@ -59,6 +73,7 @@ class ChatResult:
     search_question: str            # the complete question that was searched and answered
     check: AnswerCheck | None       # None = not checked (a refusal); else state "checked" or "failed"
     flagged_sources: list[FlaggedSource] = field(default_factory=list)   # left out; also on a refusal
+    checking_sources: list[CheckingSource] = field(default_factory=list)  # still being checked; also on a refusal
 
 
 @dataclass(frozen=True)
@@ -70,7 +85,8 @@ class Draft:
     raw: str | None       # the model's reply as written, minus any datamarking marker (unmark)
     parsed: ParsedAnswer  # after our checks
     marker: str | None = None   # the datamarking marker this answer used (None = not marked)
-    left_out: list[SearchHit] = field(default_factory=list)   # flagged matches kept away from the model, best first
+    # unusable matches kept away from the model (flagged; judge on: also pending or failed), best first
+    left_out: list[SearchHit] = field(default_factory=list)
 
 
 def draft_answer(
@@ -88,11 +104,12 @@ def draft_answer(
     The caller must already have verified that the user owns workspace_id.
     Raises LLMError if the model fails.
     """
-    # k = passages the model will see. Flagged chunks are never among them (decision 13): the next unflagged
-    # ones fill their place, and left_out says which flagged chunks the answer passed over.
+    # k = passages the model will see. Flagged chunks are never among them (decision 13), nor, while the judge is
+    # on, chunks it has not checked (judge decisions 5 and 7): the next usable ones fill their place, and
+    # left_out says which unusable chunks the answer passed over.
     hits, left_out = search_for_answer(workspace_id, search_query or question, k)
     if not hits:
-        # No documents (or every chunk is flagged): the answer is known. Don't spend a model call on it.
+        # No documents (or every match flagged, pending or failed): the answer is known. Don't spend a model call.
         return Draft(hits, None, None, None, ParsedAnswer(text=REFUSAL, cited=[], refused=True), left_out=left_out)
 
     picked = None
@@ -104,7 +121,9 @@ def draft_answer(
             # Counts only: the log must never contain document or question text.
             log.warning("Datamarking skipped: every marker occurs in this request (%d passages)", len(hits))
     system, user = build_prompt(question, hits, instructions, marker=picked, strict=strict and picked is not None)
-    raw = unmark(llm.generate(system, user), picked)   # slow (seconds). May raise LLMError.
+    # The judge (same GPU) does not start a passage while the model writes, nor for 30 s after.
+    with judge_worker.answering():
+        raw = unmark(llm.generate(system, user), picked)   # slow (seconds). May raise LLMError.
     return Draft(hits, system, user, raw, parse_answer(raw, len(hits)), picked, left_out)
 
 
@@ -134,7 +153,8 @@ def rewrite_question(history: History, message: str) -> str:
     if not history.questions:
         return message                    # first message: nothing to resolve, no extra model call
     try:
-        raw = llm.generate(*build_rewrite_prompt(history, message))
+        with judge_worker.answering():   # same GPU as the judge: it waits
+            raw = llm.generate(*build_rewrite_prompt(history, message))
     except llm.LLMUnavailable:
         # Model unreachable or hung: the answer call would wait a full timeout and fail the same way.
         # Fail now (the API gives 502) instead of making the user wait twice.
@@ -173,6 +193,8 @@ def answer_question(
     # The flagged passages the answer passed over (decision 13), under an answer AND under a refusal:
     # "why no answer?" may be exactly that the matching page was left out.
     flagged = left_out_notes(draft.left_out)
+    # Files still being checked (judge on): one note per file, with the time left (a DB read, before the lock).
+    checking = checking_notes(draft.left_out)
 
     # The claim check is slow too (a model), so it also runs BEFORE we borrow a connection.
     # It reads the exact text we save (its spans are offsets into it, for the underline) and the
@@ -207,6 +229,8 @@ def answer_question(
             _insert_claim_checks(conn, message_id, check)
         if flagged:
             _insert_flagged_sources(conn, message_id, flagged)
+        if checking:
+            _insert_checking_sources(conn, message_id, checking)
         for n, h in cited_hits:
             # The user may also have deleted the cited document meanwhile.
             # A plain chunk_id would then break the foreign key and lose the whole answer.
@@ -228,25 +252,43 @@ def answer_question(
             (question[:60], conversation_id),
         )
 
-    return ChatResult(message_id, parsed.text, parsed.refused, citations, standalone, check, flagged)
+    return ChatResult(message_id, parsed.text, parsed.refused, citations, standalone, check, flagged, checking)
 
 
 def left_out_notes(left_out: list[SearchHit], k: int = DEFAULT_K) -> list[FlaggedSource]:
-    """The notes for the left-out passages (best first): one per (file, page), at most k.
+    """The notes for the flagged and failed left-out passages (best first): one per (file, page), at most k.
+    Pending passages are not here: they get one note per file (checking_notes).
 
-    The note names only a file and page, so two flagged chunks of one page would give two identical sentences:
-    the best-ranked one is kept. At most k notes (k = passages per answer): the Library already lists every
-    flagged page, so a long list here adds nothing (builder's calls, record). The model never saw these
-    passages, so none has an [n]; file and page come from OUR search result."""
+    The note names only a file and page, so two left-out chunks of one page would give two identical sentences:
+    the best-ranked one is kept (search_for_answer already lists a page both flagged and failed once, as
+    flagged). At most k notes (k = passages per answer): the Library already lists every flagged and failed
+    page, so a long list here adds nothing (builder's calls, record). The model never saw these passages, so
+    none has an [n]; file and page come from OUR search result."""
     notes: list[FlaggedSource] = []
     seen: set[tuple[str, int]] = set()
     for h in left_out:
         if len(notes) == k:
             break
-        if (h.filename, h.page) in seen:
+        if h.unchecked == "pending" or (h.filename, h.page) in seen:
             continue
         seen.add((h.filename, h.page))
-        notes.append(FlaggedSource(len(notes), None, h.filename, h.page))
+        reason = "flagged" if h.flagged else "unchecked"
+        notes.append(FlaggedSource(len(notes), None, h.filename, h.page, reason))
+    return notes
+
+
+def checking_notes(left_out: list[SearchHit], k: int = DEFAULT_K) -> list[CheckingSource]:
+    """The "still being checked" notes (best first): one per file with a pending left-out passage, at most k,
+    each with its time left (progress.estimate, asked once per file shown). File name from OUR search result."""
+    notes: list[CheckingSource] = []
+    seen: set[uuid.UUID] = set()
+    for h in left_out:
+        if len(notes) == k:
+            break
+        if h.unchecked != "pending" or h.document_id in seen:
+            continue
+        seen.add(h.document_id)
+        notes.append(CheckingSource(len(notes), h.filename, progress.estimate(h.document_id)))
     return notes
 
 
@@ -255,10 +297,23 @@ def _insert_flagged_sources(conn, message_id: uuid.UUID, flagged: list[FlaggedSo
     stays after the document is deleted (no link to the chunk or document at all)."""
     params: list = []
     for f in flagged:
-        params += [message_id, f.position, f.n, f.filename, f.page]
+        params += [message_id, f.position, f.n, f.filename, f.page, f.reason]
     conn.execute(
-        "insert into message_flagged_sources (message_id, position, n, filename, page) "
-        "values " + ", ".join(["(%s, %s, %s, %s, %s)"] * len(flagged)),
+        "insert into message_flagged_sources (message_id, position, n, filename, page, reason) "
+        "values " + ", ".join(["(%s, %s, %s, %s, %s, %s)"] * len(flagged)),
+        params,
+    )
+
+
+def _insert_checking_sources(conn, message_id: uuid.UUID, checking: list[CheckingSource]) -> None:
+    """All rows in one statement. Only the file name is saved (copied, so the note stays after the document is
+    deleted); the time is not: a reopened chat says "was still being checked" (builder's call 4)."""
+    params: list = []
+    for c in checking:
+        params += [message_id, c.position, c.filename]
+    conn.execute(
+        "insert into message_checking_sources (message_id, position, filename) "
+        "values " + ", ".join(["(%s, %s, %s)"] * len(checking)),
         params,
     )
 

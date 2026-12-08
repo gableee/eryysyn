@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
 vi.mock('./api', () => api)
 
 import { ChatList } from './ChatList'
+import { keepLiveNotes } from './hooks'
 import { ChatPage } from './ChatPage'
 import { RootRedirect } from './RootRedirect'
 
@@ -207,6 +208,34 @@ describe('ChatPage', () => {
     expect(screen.getByRole('button', { name: /Source 1/ })).toBeInTheDocument()
   })
 
+  it('the live "still being checked" note (with its time) stays after the chat is refetched', async () => {
+    const user = userEvent.setup()
+    const live = 'anatomy.pdf is still being checked for hidden instructions (about 40 s left), so it was not used in this answer. Ask again when the check is done.'
+    const saved = 'anatomy.pdf was still being checked for hidden instructions, so it was not used in this answer.'
+    // like the real backend: the reply has seconds_left, the saved message only the file name
+    api.sendMessage.mockImplementation(async (id: string, q: string) => {
+      const r = save(id, q, reply('It applies to manufacturers [1].', { checking_sources: [{ filename: 'anatomy.pdf', seconds_left: 40 }] }))
+      const last = store[id].length - 1
+      store[id][last] = { ...store[id][last], id: r.message_id, checking_sources: [{ filename: 'anatomy.pdf' }] }
+      return r
+    })
+    let served = 0
+    api.getConversation.mockImplementation(async (id: string) => { const c = conversation(store[id] ?? [], id); served += 1; return c })
+    open('/chat/c1')
+    await ask(user, 'Who is liable?')
+    expect(await screen.findByText(live)).toBeInTheDocument()
+    await waitFor(() => expect(served).toBeGreaterThanOrEqual(2))     // the refetch after the answer has been served
+    await new Promise((r) => setTimeout(r, 50))                       // and drawn
+    expect(screen.getByText(live)).toBeInTheDocument()
+    expect(screen.queryByText(saved)).toBeNull()
+  })
+
+  it('a reopened chat shows the saved "was still being checked" note', async () => {
+    store.c1 = [userMsg('u1', 'Who is liable?'), { ...answerMsg('a1', 'It applies to manufacturers [1].'), checking_sources: [{ filename: 'anatomy.pdf' }] }]
+    open('/chat/c1')
+    expect(await screen.findByText('anatomy.pdf was still being checked for hidden instructions, so it was not used in this answer.')).toBeInTheDocument()
+  })
+
   it('an answer that arrives after navigating away is shown on return', async () => {
     const send = later<SendResult>()
     api.sendMessage.mockImplementation((id: string, q: string) => send.promise.then((r) => save(id, q, r)))
@@ -344,5 +373,20 @@ describe('loading a chat', () => {
     open('/chat/c1')
     await screen.findByRole('textbox', { name: 'Ask about your documents' })
     expect(screen.queryByRole('heading', { level: 1, name: 'Untitled chat' })).not.toBeInTheDocument()
+  })
+})
+
+describe('keepLiveNotes: the live "still being checked" note survives only the refetch right after the answer', () => {
+  const saved: ChatMessage = { ...answerMsg('a1', 'It applies [1].'), checking_sources: [{ filename: 'anatomy.pdf' }] }
+  const live: ChatMessage = { ...saved, checking_sources: [{ filename: 'anatomy.pdf', seconds_left: 40 }], live_reply: true }
+  it('the first refetch keeps the live note; the next one (focus, reconnect, a later answer) shows the saved note', () => {
+    const first = keepLiveNotes(conversation([live]), conversation([saved]))
+    expect(first.messages[0].checking_sources).toEqual([{ filename: 'anatomy.pdf', seconds_left: 40 }])
+    const second = keepLiveNotes(first, conversation([saved]))
+    expect(second.messages[0].checking_sources).toEqual([{ filename: 'anatomy.pdf' }])
+  })
+  it('a message that was never a live reply in this tab keeps the server version', () => {
+    const notLive: ChatMessage = { ...live, live_reply: undefined }
+    expect(keepLiveNotes(conversation([notLive]), conversation([saved])).messages[0].checking_sources).toEqual([{ filename: 'anatomy.pdf' }])
   })
 })

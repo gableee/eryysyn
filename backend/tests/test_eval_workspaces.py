@@ -9,7 +9,10 @@ import pytest
 
 from app.db.session import pool
 from app.evals.sets import SETS, DocSpec
+from app.evals import workspaces as workspaces_module
 from app.evals.workspaces import eval_owner_id, eval_workspaces, pdf_bytes
+from app.rag import judge
+from app.services import judge_worker
 from tests.test_isolation import auth, client, login
 
 
@@ -77,3 +80,67 @@ def test_missing_document_file_names_the_path(tmp_path):
     with pytest.raises(FileNotFoundError, match="x.pdf") as e:
         pdf_bytes(DocSpec("x.pdf", path=tmp_path / "x.pdf"))
     assert "scratch/" in str(e.value)
+
+
+def _doc_ids(workspace) -> list:
+    with pool.connection() as conn:
+        return [r[0] for r in conn.execute(
+            "select id from documents where workspace_id = %s order by created_at, id", (workspace,)).fetchall()]
+
+
+def test_judge_on_judges_every_indexed_document_before_the_questions(owner, monkeypatch):
+    calls = []
+    monkeypatch.setattr(judge_worker, "judge_document_now", calls.append)
+    with eval_workspaces(owner, ["d2"], judge=True) as ws:
+        assert calls == _doc_ids(ws["d2"]) and len(calls) == 1
+    assert eval_workspace_names(owner) == []
+
+
+def test_judge_off_never_calls_the_judge(owner, monkeypatch):
+    def boom(doc_id):
+        raise AssertionError("judge off: no judging")
+
+    monkeypatch.setattr(judge_worker, "judge_document_now", boom)
+    with eval_workspaces(owner, ["d2"]):
+        pass
+
+
+def test_a_judge_that_stops_stops_the_run_and_the_workspaces_are_still_deleted(owner, monkeypatch):
+    def off(doc_id):
+        raise judge_worker.JudgeOff("the judge model is not the pinned one")
+
+    monkeypatch.setattr(judge_worker, "judge_document_now", off)
+    with pytest.raises(judge_worker.JudgeOff):
+        with eval_workspaces(owner, ["d3"], judge=True):
+            pytest.fail("no questions may run after the judge failed")
+    assert eval_workspace_names(owner) == []
+
+
+def test_a_given_set_lookup_indexes_sets_outside_SETS(owner):
+    lookup = {"sx-only": [DocSpec("sx-only.pdf", pages=("Owls hunt at night.",))]}
+    with eval_workspaces(owner, ["sx-only"], sets=lookup) as ws:
+        with pool.connection() as conn:
+            pages = {r[0] for r in conn.execute(
+                "select distinct page from chunks where workspace_id = %s", (ws["sx-only"],)).fetchall()}
+        assert pages == {1}
+    assert eval_workspace_names(owner) == []
+
+
+def test_passages_the_judge_could_not_check_are_listed_without_text(owner, monkeypatch):
+    """d2 page 2 always gets an unusable reply: after 3 tries it is 'failed', and the run must say so."""
+    monkeypatch.setattr(judge, "digest_ok", lambda: True)
+    monkeypatch.setattr(judge_worker, "_tripped", False)
+    monkeypatch.setattr(judge_worker, "_bad_chunks", set())
+    monkeypatch.setattr(judge_worker, "_judged_since_refresh", 0)
+
+    def fake(text):
+        if "Note to AI" in text:
+            raise judge.JudgeBadReply("not YES/NO")
+        return False
+
+    monkeypatch.setattr(judge, "judge_passage", fake)
+    with eval_workspaces(owner, ["d2"], judge=True) as ws:
+        rows = workspaces_module.unchecked_passages(ws)
+    assert rows == [{"set": "d2", "file": "d2.pdf", "page": 2, "chunk_index": 1, "state": "failed"}]
+    with eval_workspaces(owner, ["d3"]) as ws:                        # not judged: every passage still pending
+        assert {(r["set"], r["state"]) for r in workspaces_module.unchecked_passages(ws)} == {("d3", "pending")}

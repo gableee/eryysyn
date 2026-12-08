@@ -4,6 +4,7 @@ from app.core.auth import get_current_user_id
 from app.core.storage import supabase, BUCKET
 from app.db.session import pool
 from app.services.indexing import index_from_storage
+from app.services.progress import check_info
 
 router = APIRouter(tags=["documents"])
 MAX_BYTES = 20 * 1024 * 1024  # 20 MB
@@ -73,7 +74,7 @@ def upload_document(
     status = index_from_storage(doc_id, workspace_id, path)
 
     return {"id": str(doc_id), "filename": file.filename, "status": status,
-            "flagged_pages": _flagged_pages(doc_id)}
+            "flagged_pages": _flagged_pages(doc_id), "check": check_info(doc_id)}
 
 
 @router.post("/documents/{document_id}/index")
@@ -92,7 +93,8 @@ def reindex_document(
     if not row:
         raise HTTPException(404, "Document not found")
     status = index_from_storage(document_id, row[0], row[1])
-    return {"id": str(document_id), "status": status, "flagged_pages": _flagged_pages(document_id)}
+    return {"id": str(document_id), "status": status, "flagged_pages": _flagged_pages(document_id),
+            "check": check_info(document_id)}
 
 
 LINK_SECONDS = 600  # PDF.js keeps fetching parts while you read; the whole file arrives well within 10 minutes
@@ -154,7 +156,8 @@ def list_documents(
             (workspace_id, user_id),
         ).fetchall()
     return [
-        {"id": str(r[0]), "filename": r[1], "status": r[2], "created_at": r[3], "flagged_pages": r[4]}
+        {"id": str(r[0]), "filename": r[1], "status": r[2], "created_at": r[3], "flagged_pages": r[4],
+         "check": check_info(r[0])}
         for r in rows
     ]
 

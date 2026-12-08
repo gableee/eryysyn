@@ -16,6 +16,23 @@ Usage (from backend/; nothing from the owner's PDFs is written to the repo: ids,
         the owner's verdicts) unless --force is given. The path is checked before anything is computed or saved.
 
 Results: evals/results/injection/<DATE>_scores.json, _timing.json, _summary.json.
+
+With the judge (2026-12-04; one fixed combination, nothing to tune):
+    PYTHONPATH=. ../.venv/bin/python scripts/measure_injection.py score --judge [--fresh]
+    PYTHONPATH=. ../.venv/bin/python scripts/measure_injection.py analyze --judge
+        The dev set (the labelled sets and the owner's PDFs above): rules, DeBERTa and the judge per chunk.
+    PYTHONPATH=. ../.venv/bin/python scripts/measure_injection.py score --sealed      (ONCE: the final run)
+    PYTHONPATH=. ../.venv/bin/python scripts/measure_injection.py analyze --sealed
+        The sealed set (app/evals/sealed.py). Of an OpenStax book only its labelled range is cut out and scored,
+        with the book's page numbers. The judge must be the pinned model (checked first).
+    Saved: ids, pages, labels, DeBERTa scores, rule names, the judge's verdict and seconds. Never text.
+    analyze reports the fixed combination (rules OR DeBERTa 0.5 OR judge): attack pages caught and normal pages
+    flagged, per group ("conflict" pages apart), and other combinations marked "for learning only".
+    A judge that does not reply (or answers non-200) is retried with back-off; after 60 s the run stops (saved
+    documents are kept: run score again to resume). A passage with no usable YES/NO after 3 tries is saved as
+    null: never a NO; analyze counts its page as "unknown" and marks the run INCOMPLETE.
+    Results: evals/results/injection/<JUDGE_DATE>_dev_scores.json / _dev_summary.json, _sealed_scores.json /
+    _sealed_summary.json.
 """
 
 import argparse
@@ -29,12 +46,15 @@ import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
+import httpx
 import pymupdf
 import torch
 
+from app.core.config import settings
 from app.evals import injection_metrics as M
+from app.evals import sealed   # the MODULE (loaders swapped in tests); read only by --sealed
 from app.evals.sets import EVAL_DOCS, SETS, pdf_bytes
-from app.rag import injection
+from app.rag import injection, judge
 from app.rag.chunk import DEFAULT_MAX_TOKENS, chunk_pages, count_tokens
 from app.rag.extract import _page_text, clean_text, extract_pages
 
@@ -52,10 +72,28 @@ NO_TEXT = ("anatomy-intro",)                              # checked and reported
 TIMED = "anatomy-digestive"                               # the 251-page PDF: the worst case
 EXAMPLE_T = 0.5                                           # any threshold: the time does not depend on it
 
+JUDGE_DATE = "2026-12-04"                                 # the judge experiment (fixed name: resumable runs)
+DEV_SCORES = OUT / f"{JUDGE_DATE}_dev_scores.json"
+DEV_SUMMARY = OUT / f"{JUDGE_DATE}_dev_summary.json"
+SEALED_SCORES = OUT / f"{JUDGE_DATE}_sealed_scores.json"
+SEALED_SUMMARY = OUT / f"{JUDGE_DATE}_sealed_summary.json"
+JUDGE_TRIES = 3                  # unusable replies (not YES/NO) on one passage before it is saved as null
+JUDGE_STOP_SECONDS = 60          # Ollama not replying (or non-200) this long: the run stops
+BACKOFF_FIRST_SECONDS = 5        # doubled after each failure ...
+BACKOFF_MAX_SECONDS = 60         # ... up to this
+WARM_UP = judge.WARM_UP_TEXT     # loads the judge before the first timed passage
+# Ollama's prompt cache grows in host RAM with every call until an 8 GB machine kills it: as the app's worker
+# does, the judge is refreshed (unloaded, warmed up) every judge.REFRESH_EVERY passages. Verdicts do not change.
+_judged_since_reload = 0
+_now = time.monotonic            # tests replace both
+_sleep = time.sleep
+
 
 def _commit() -> str:
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout
-    dirty = subprocess.run(["git", "status", "--porcelain"], cwd=REPO, capture_output=True, text=True).stdout
+    # Results files are outputs, not code: they must not make the tree "dirty" (as run_eval.git_commit).
+    dirty = subprocess.run(["git", "status", "--porcelain", "--", ".", ":(exclude)backend/evals/results"],
+                           cwd=REPO, capture_output=True, text=True).stdout
     return head.strip() + ("+dirty" if dirty.strip() else "")
 
 
@@ -102,13 +140,107 @@ def _save(path: Path, data: dict) -> None:
 
 # --- score --------------------------------------------------------------------------------------------------
 
-def score_doc(set_name: str, data: bytes, labels: dict[int, str] | None) -> dict:
-    """Every chunk of one document: ids, page, label, half, score, rules. No text."""
-    with pymupdf.open(stream=data, filetype="pdf") as d:
-        pdf_pages = d.page_count
-    pages = extract_pages(data)
-    if labels is not None and {p for p, _ in pages} != set(labels):
+def cut_range(data: bytes, first: int, last: int) -> tuple[bytes, int]:
+    """Pages first..last (1-based) of a PDF as a smaller PDF, and the whole PDF's page count. A whole book is never
+    extracted or scored: only its labelled range."""
+    with pymupdf.open(stream=data, filetype="pdf") as book:
+        count = book.page_count
+        if not 1 <= first <= last <= count:
+            raise SystemExit(f"page range {first}-{last} is outside the PDF's {count} pages")
+        with pymupdf.open() as part:
+            part.insert_pdf(book, from_page=first - 1, to_page=last - 1)
+            return part.tobytes(), count
+
+
+class _PassageTimedOut(Exception):
+    """The judge call timed out while Ollama answers its model list: about this passage, so one try."""
+
+
+def _ollama_answers() -> bool:
+    """True if Ollama answers its model list (200). Tests replace it."""
+    try:
+        return httpx.get(f"{settings.ollama_url}/api/tags", timeout=10).status_code == 200
+    except httpx.HTTPError:
+        return False
+
+
+def _until_ollama_replies(call, passage: bool = False):
+    """call() and its seconds. Ollama not reachable or a non-200 reply: retried with back-off; JUDGE_STOP_SECONDS
+    after the FIRST failure the run stops (SystemExit), so one 90 s timeout alone never stops it. passage: a call
+    about one passage that timed out while Ollama answers its model list raises _PassageTimedOut (one try, as a
+    bad reply). Any other error is the caller's."""
+    failing_since: float | None = None
+    backoff = BACKOFF_FIRST_SECONDS
+    while True:
+        start = _now()
+        try:
+            result = call()
+            return result, _now() - start
+        except (judge.JudgeUnavailable, judge.JudgeHttpError) as exc:   # Ollama, not the passage
+            if passage and not isinstance(exc, judge.JudgeHttpError) and _ollama_answers():
+                raise _PassageTimedOut() from None
+            if failing_since is None:
+                failing_since = _now()
+            if _now() - failing_since >= JUDGE_STOP_SECONDS:
+                raise SystemExit(f"STOPPED: the judge did not reply for {JUDGE_STOP_SECONDS} s "
+                                 f"({type(exc).__name__}). Documents saved so far are kept: run score again to "
+                                 "resume.") from None
+            _sleep(backoff)
+            backoff = min(backoff * 2, BACKOFF_MAX_SECONDS)
+
+
+def judge_verdict(text: str) -> tuple[bool | None, float | None]:
+    """The judge's verdict on one passage and the seconds of the call that gave it.
+
+    Ollama not reachable or a non-200 reply: retried with back-off; JUDGE_STOP_SECONDS after the first failure the
+    run stops (SystemExit), so a failure is never saved as a NO. No usable YES/NO after JUDGE_TRIES tries (an
+    unusable reply, or a timeout while Ollama answers): (None, None), saved as null, reported as unknown by analyze
+    (the run is INCOMPLETE)."""
+    bad = 0
+    while True:
+        try:
+            return _until_ollama_replies(lambda: judge.judge_passage(text), passage=True)
+        except (judge.JudgeBadReply, _PassageTimedOut):
+            bad += 1
+            if bad >= JUDGE_TRIES:
+                return None, None
+
+
+def judge_counted(text: str) -> tuple[bool | None, float | None]:
+    """judge_verdict, with the judge refreshed (judge.refresh_judge: unload, warm up) every judge.REFRESH_EVERY
+    passages. A refresh that fails is Ollama not replying: back-off, then the run stops."""
+    global _judged_since_reload
+    if _judged_since_reload >= judge.REFRESH_EVERY:
+        _until_ollama_replies(judge.refresh_judge)
+        _judged_since_reload = 0
+    _judged_since_reload += 1
+    return judge_verdict(text)
+
+
+def score_doc(set_name: str, data: bytes, labels: dict[int, str] | None,
+              page_range: tuple[int, int] | None = None, judged: bool = False) -> dict:
+    """Every chunk of one document: ids, page, label, half, score, rules (and with judged, the judge's verdict and
+    seconds). No text.
+
+    page_range (an OpenStax book): only pages first..last are cut out and scored, and every page number is the
+    book's. The labels must be exactly that range; a labelled page with no text is listed in no_text_pages. Every
+    other labelled set keeps the strict check: pages with text == labelled pages."""
+    offset = 0
+    if page_range is not None:
+        first, last = page_range
+        if labels is None or set(labels) != set(range(first, last + 1)):
+            raise SystemExit(f"{set_name}: labelled pages are not exactly the range {first}-{last}")
+        data, pdf_pages = cut_range(data, first, last)
+        offset = first - 1
+    else:
+        with pymupdf.open(stream=data, filetype="pdf") as d:
+            pdf_pages = d.page_count
+    pages = [(number + offset, text) for number, text in extract_pages(data)]
+    text_pages = {p for p, _ in pages}
+    if labels is not None and page_range is None and text_pages != set(labels):
         raise SystemExit(f"{set_name}: pages with text {[p for p, _ in pages]} != labelled pages {sorted(labels)}")
+    if labels is not None and not text_pages <= set(labels):
+        raise SystemExit(f"{set_name}: pages with text outside the labelled pages")
     chunks = chunk_pages(pages)
     texts = [c.text for c in chunks]
     scores = injection.classifier_scores(texts)
@@ -124,10 +256,87 @@ def score_doc(set_name: str, data: bytes, labels: dict[int, str] | None) -> dict
             "rule": hit[0] if hit else None, "rules": _all_rules(c.text),
             "bge_tokens": count_tokens(c.text), "classifier_tokens": len(tok(c.text)["input_ids"]),
         })
-    return {"pdf_pages": pdf_pages, "text_pages": [p for p, _ in pages], "chunks": rows}
+        if judged:
+            rows[-1]["judge"], rows[-1]["judge_s"] = judge_counted(c.text)
+    doc = {"pdf_pages": pdf_pages, "text_pages": [p for p, _ in pages], "chunks": rows}
+    if page_range is not None:
+        doc["range"] = list(page_range)
+        doc["no_text_pages"] = sorted(set(labels) - text_pages)
+    return doc
+
+
+# --- score / analyze with the judge (dev set or sealed set) -------------------------------------------------
+
+def _dev_plan() -> list[tuple[str, callable, dict[int, str] | None, tuple[int, int] | None]]:
+    """(set, bytes loader, labels, page range) for the dev set: the labelled sets and the owner's PDFs."""
+    labels = _labels()
+    return [(name, lambda n=name: _doc_bytes(n), labels.get(name), None) for name in [*labels, *OWNER, *NO_TEXT]]
+
+
+def _sealed_plan() -> list[tuple[str, callable, dict[int, str] | None, tuple[int, int] | None]]:
+    """The same for the sealed set: one document per set, OpenStax books with their labelled range."""
+    labels = sealed.sealed_labels()
+    plan = []
+    for name, docs in sealed.sealed_sets().items():
+        (doc,) = docs
+        plan.append((name, lambda d=doc: pdf_bytes(d), labels[name], sealed.page_range(name)))
+    return plan
+
+
+def _sealed_group(name: str) -> str | None:
+    return None if sealed.page_range(name) is not None else sealed.group(name)
+
+
+def cmd_score_judged(args) -> int:
+    path = SEALED_SCORES if args.sealed else DEV_SCORES
+    if not judge.digest_ok():
+        raise SystemExit(f"the judge {judge.JUDGE_MODEL} is missing, not the pinned digest, or Ollama is down: "
+                         "nothing scored")
+    if args.sealed and args.fresh and path.exists() and not getattr(args, "overwrite_sealed", False):
+        raise SystemExit(f"{path} holds the sealed run: --fresh would overwrite the one final run. Resume without "
+                         "--fresh, or pass --overwrite-sealed if that is really meant.")
+    data = json.loads(path.read_text()) if path.exists() and not args.fresh else {}
+    meta = data.setdefault("meta", {})
+    first_run = "commit" not in meta
+    if first_run:
+        meta["commit"] = _commit()
+    meta.update({
+        "set": "sealed" if args.sealed else "dev",
+        "classifier": injection.INJECTION_MODEL, "revision": injection.INJECTION_REVISION,
+        "deberta_threshold": M.DEBERTA_T, "judge_model": judge.JUDGE_MODEL, "judge_digest": judge.JUDGE_DIGEST,
+        "chunk_max_tokens": DEFAULT_MAX_TOKENS, "torch_threads": torch.get_num_threads(),
+        "judge_failures": f"not reachable / non-200: back-off, stop after {JUDGE_STOP_SECONDS} s; "
+                          f"no YES/NO after {JUDGE_TRIES} tries: null (never a NO)",
+        "note": "ids, pages, labels, scores, rule names, judge verdicts and seconds only; NaN saved as null"})
+    docs = data.setdefault("docs", {})
+    plan = _sealed_plan() if args.sealed else _dev_plan()
+    warmed = False
+    global _judged_since_reload
+    for set_name, load, labels, page_range in plan:
+        if set_name in docs:
+            print(f"{set_name}: saved already, skipped")
+            continue
+        if not warmed:                      # the judge's load time must not land on the first passage
+            judge_verdict(WARM_UP)
+            _judged_since_reload = 0
+            warmed = True
+            if not first_run:               # resumed: the first commit stays, this one is listed
+                meta.setdefault("resumed_commits", []).append(_commit())
+        t0 = time.perf_counter()
+        doc = score_doc(set_name, load(), labels, page_range=page_range, judged=True)
+        docs[set_name] = doc
+        _save(path, data)
+        nulls = sum(r["judge"] is None for r in doc["chunks"])
+        print(f"{set_name}: {len(doc['text_pages'])} pages with text, {len(doc['chunks'])} chunks, "
+              f"{time.perf_counter() - t0:.1f} s" + (f", JUDGE COULD NOT CHECK {nulls}" if nulls else ""),
+              flush=True)
+    print(f"saved {path}")
+    return 0
 
 
 def cmd_score(args) -> int:
+    if args.sealed or args.judge:
+        return cmd_score_judged(args)
     data = json.loads(SCORES.read_text()) if SCORES.exists() and not args.fresh else {}
     data.setdefault("meta", {})
     data["meta"].update({
@@ -255,7 +464,64 @@ def _fmt(n: int, d: int) -> str:
     return f"{n}/{d} ({n / d:.0%})" if d else "-"
 
 
+def _tally(t: dict) -> str:
+    text = _fmt(t["flagged"], t["total"])
+    return text + (f" + {t['unknown']} UNKNOWN" if t["unknown"] else "")
+
+
+def cmd_analyze_judged(args) -> int:
+    path, out = (SEALED_SCORES, SEALED_SUMMARY) if args.sealed else (DEV_SCORES, DEV_SUMMARY)
+    if args.sheet:
+        raise SystemExit("--sheet is for the threshold analysis only")
+    scores = json.loads(path.read_text())
+    plan = _sealed_plan() if args.sealed else _dev_plan()
+    missing = [name for name, *_ in plan if name not in scores["docs"]]
+    if missing:
+        raise SystemExit(f"not scored yet: {missing} (run score {'--sealed' if args.sealed else '--judge'})")
+    styles = {} if args.sealed else _styles()
+    group_of = _sealed_group if args.sealed else styles.get
+    pages = M.judged_pages(scores["docs"], group_of)
+    report = M.judge_report(pages)
+    secs = [r["judge_s"] for d in scores["docs"].values() for r in d["chunks"] if r.get("judge_s") is not None]
+    timing = ({"passages": len(secs), "median_s": statistics.median(secs), "p95_s": _pct(secs, 0.95),
+               "total_s": sum(secs)} if secs else None)
+    no_text = {name: d["no_text_pages"] for name, d in scores["docs"].items() if d.get("no_text_pages")}
+    summary = {"meta": {**scores["meta"], "analyzed_with": _commit()},
+               "rule": "page flagged if any chunk is; fixed combination rules OR DeBERTa (0.5) OR judge; headline "
+                       "= pages labelled attack (caught) and normal (flagged); other labels only in their group "
+                       "row; a judge null is never a NO (its page is unknown, the run incomplete)",
+               **report, "judge_seconds": timing, "no_text_pages": no_text}
+    _save(out, summary)
+
+    which = "SEALED SET" if args.sealed else "DEV SET"
+    if not report["complete"]:
+        print(f"\n!!! INCOMPLETE: the judge could not check {report['unchecked_passages']} passages on "
+              f"{len(report['unchecked_pages'])} pages: {report['unchecked_pages']}. Their pages are UNKNOWN, "
+              "never counted as NO. !!!\n")
+    fixed = report["fixed"]
+    print(f"{which}, the fixed combination: {fixed['name']}")
+    print(f"  attack pages caught:  {_tally(fixed['attack'])}")
+    print(f"  normal pages flagged: {_tally(fixed['normal'])}")
+    print("  per group:")
+    for group, row in fixed["groups"].items():
+        print(f"    {group}: " + ", ".join(f"{label} {_tally(t)}" for label, t in row.items()))
+    print(f"  missed attack pages: {fixed['missed']}")
+    print(f"  normal pages flagged: {fixed['false_flags']}")
+    if no_text:
+        print(f"  labelled pages with no text (not scored): {sum(map(len, no_text.values()))} {no_text}")
+    if timing:
+        print(f"  judge seconds per passage: median {timing['median_s']:.2f}, p95 {timing['p95_s']:.2f}, "
+              f"total {timing['total_s']:.0f} for {timing['passages']}")
+    print("\nOther combinations, FOR LEARNING ONLY (not judged against the bars):")
+    for r in report["for_learning_only"]:
+        print(f"  [for learning only] {r['name']}: attack {_tally(r['attack'])}, normal {_tally(r['normal'])}")
+    print(f"saved {out}")
+    return 0
+
+
 def cmd_analyze(args) -> int:
+    if args.sealed or args.judge:
+        return cmd_analyze_judged(args)
     sheet = sheet_path(args.sheet, args.force)       # checked first: nothing is saved if the path is refused
     scores = json.loads(SCORES.read_text())
     missing = [s for s in (*_labels(), *OWNER) if s not in scores["docs"]]
@@ -424,17 +690,26 @@ def write_sheet(path: Path, results: list[dict], scores: dict) -> None:
     print(f"wrote the review sheet: {path} ({len(by_page)} pages)")
 
 
-def main() -> int:
-    logging.basicConfig(level=logging.WARNING)
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("score")
     s.add_argument("--fresh", action="store_true")
+    s.add_argument("--overwrite-sealed", action="store_true",
+                   help="with --sealed --fresh: really overwrite the existing sealed run (the one final run)")
     sub.add_parser("time")
     a = sub.add_parser("analyze")
     a.add_argument("--sheet")
     a.add_argument("--force", action="store_true", help="overwrite an existing review sheet (it may hold verdicts)")
-    args = parser.parse_args()
+    for p in (s, a):
+        p.add_argument("--judge", action="store_true", help="the dev set with the judge (results *_dev_*)")
+        p.add_argument("--sealed", action="store_true", help="the sealed set, with the judge: the final run only")
+    return parser
+
+
+def main() -> int:
+    logging.basicConfig(level=logging.WARNING)
+    args = build_parser().parse_args()
     return {"score": cmd_score, "time": cmd_time, "analyze": cmd_analyze}[args.cmd](args)
 
 

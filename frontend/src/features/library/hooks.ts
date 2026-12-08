@@ -19,9 +19,15 @@ export function useDocuments() {
     queryKey: documentsKey(workspaceId),
     queryFn: () => listDocuments(workspaceId!),
     enabled: !!workspaceId,
-    // while something is being read, look again every 5 s so it turns Ready on its own
-    refetchInterval: (query) => (query.state.data?.some((d) => isStillReading(d)) ? 5000 : false),
+    refetchInterval: (query) => pollInterval(query.state.data),
   })
+}
+
+/** While a document is being read or checked, look again every 5 s, so it turns Ready and the check's bar moves on
+ *  its own. "Checking" includes a paused check (questions being answered, model not responding): polling is how the
+ *  row notices the pause end. */
+export function pollInterval(docs: LibraryDocument[] | undefined, now = Date.now()): number | false {
+  return docs?.some((d) => isStillReading(d, now) || d.check?.state === 'checking') ? 5000 : false
 }
 
 /** Every change refreshes the list, so the screen shows what the backend really stored. */

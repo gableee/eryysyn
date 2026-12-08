@@ -47,6 +47,7 @@ describe.each([
     ['--warn-soft', '--warn', 4.5],       // an open "!" / an active amber chip: the colours swap
     ['--ok', '--surface', 4.5],
     ['--line-strong', '--surface', 3],
+    ['--accent', '--soft', 3],            // the hidden-instruction check's progress bar: fill on its track
     ['--focus', '--bg', 3],
     ['--focus', '--surface', 3],
   ])('%s on %s is at least %s:1', (fg, bg, min) => {

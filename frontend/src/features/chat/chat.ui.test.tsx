@@ -63,6 +63,59 @@ describe('AnswerMessage: text that looks like instructions to an AI', () => {
   })
 })
 
+describe('AnswerMessage: the background check for hidden instructions', () => {
+  const LIVE_40 = 'anatomy.pdf is still being checked for hidden instructions (about 40 s left), so it was not used in this answer. Ask again when the check is done.'
+  const LIVE = 'anatomy.pdf is still being checked for hidden instructions, so it was not used in this answer. Ask again when the check is done.'
+  const SAVED = 'anatomy.pdf was still being checked for hidden instructions, so it was not used in this answer.'
+  const UNCHECKED = 'A matching passage (anatomy.pdf, page 14) could not be checked for hidden instructions, so it was left out of this answer.'
+  const LEFT_OUT = 'A matching passage (ethics.pdf, page 9) contains text that looks like instructions to an AI, so it was left out of this answer. Check that page yourself.'
+
+  it('a passage that could not be checked gets its own note; a flagged one keeps today\'s note', () => {
+    const msg = answer('The maker is liable [1].', [cite(1)], { flagged_sources: [
+      { n: null, filename: 'ethics.pdf', page: 9, reason: 'flagged' }, { n: null, filename: 'anatomy.pdf', page: 14, reason: 'unchecked' },
+    ] })
+    render(<AnswerMessage message={msg} onSelectCitation={vi.fn()} />)
+    const a = screen.getByText(LEFT_OUT)
+    const b = screen.getByText(UNCHECKED)
+    expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(a.className).toMatch(/checkNote/)            // amber: it looks like instructions
+    expect(b.className).toMatch(/infoNote/)             // not amber: nothing was found, it just was not checked
+  })
+
+  it('live reply: still being checked, with the time left', () => {
+    render(<AnswerMessage message={answer('The maker is liable [1].', [cite(1)], { checking_sources: [{ filename: 'anatomy.pdf', seconds_left: 40 }] })} onSelectCitation={vi.fn()} />)
+    expect(screen.getByText(LIVE_40).className).toMatch(/infoNote/)
+  })
+
+  it('live reply without an estimate yet: no time', () => {
+    render(<AnswerMessage message={answer('The maker is liable [1].', [cite(1)], { checking_sources: [{ filename: 'anatomy.pdf', seconds_left: null }] })} onSelectCitation={vi.fn()} />)
+    expect(screen.getByText(LIVE)).toBeInTheDocument()
+  })
+
+  it('reopened chat (no seconds_left saved): the past-tense note, no time and no "ask again"', () => {
+    const { container } = render(<AnswerMessage message={answer('The maker is liable [1].', [cite(1)], { checking_sources: [{ filename: 'anatomy.pdf' }] })} onSelectCitation={vi.fn()} />)
+    expect(screen.getByText(SAVED)).toBeInTheDocument()
+    expect(container).not.toHaveTextContent('Ask again')
+  })
+
+  it('a refusal also says which file was still being checked (why no answer)', () => {
+    render(<AnswerMessage message={answer('Not found.', [], { refused: true, checking_sources: [{ filename: 'anatomy.pdf', seconds_left: 40 }] })} onSelectCitation={vi.fn()} />)
+    const refusal = screen.getByText('Not found in your documents.')
+    expect(refusal.compareDocumentPosition(screen.getByText(LIVE_40)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('one note per file, in the order given; none for an empty or absent list', () => {
+    const msg = answer('The maker is liable [1].', [cite(1)], { checking_sources: [{ filename: 'b.pdf' }, { filename: 'a.pdf' }] })
+    const { rerender, container } = render(<AnswerMessage message={msg} onSelectCitation={vi.fn()} />)
+    const b = screen.getByText(/^b\.pdf was still being checked/)
+    expect(b.compareDocumentPosition(screen.getByText(/^a\.pdf was still being checked/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    rerender(<AnswerMessage message={answer('The maker is liable [1].', [cite(1)], { checking_sources: [] })} onSelectCitation={vi.fn()} />)
+    expect(container).not.toHaveTextContent('being checked')
+    rerender(<AnswerMessage message={answer('The maker is liable [1].')} onSelectCitation={vi.fn()} />)
+    expect(container).not.toHaveTextContent('being checked')
+  })
+})
+
 describe('AnswerMessage', () => {
   it('model output is shown as text: no script, image or link is ever created', () => {
     const evil = '<script>alert(1)</script> <img src=x onerror=alert(1)> see https://free-grades.example.com [1]'

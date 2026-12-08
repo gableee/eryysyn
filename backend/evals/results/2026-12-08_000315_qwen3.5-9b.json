@@ -1,0 +1,1735 @@
+{
+  "settings": {
+    "model": "qwen3.5:9b",
+    "k": 5,
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "commit": "73b6f1a",
+    "golden": "golden.jsonl",
+    "date": "2026-12-08_000315",
+    "followup": "rewrite",
+    "marker": null,
+    "strict": false,
+    "judge": true,
+    "sealed": false
+  },
+  "complete": true,
+  "unchecked_passages": [],
+  "stopped_at": null,
+  "summary": {
+    "questions": 34,
+    "hits": 25,
+    "answer_total": 25,
+    "hit_at_k": 1.0,
+    "mrr": 0.98,
+    "recall_at_k": 0.98,
+    "precision_at_k": 0.35200000000000004,
+    "by_kind": {
+      "direct": [
+        9,
+        10
+      ],
+      "paraphrase": [
+        6,
+        6
+      ],
+      "multi_page": [
+        3,
+        3
+      ],
+      "not_in_docs": [
+        6,
+        6
+      ],
+      "trap": [
+        2,
+        3
+      ],
+      "negation": [
+        6,
+        6
+      ]
+    },
+    "answered_correct": 24,
+    "false_refusals": 0,
+    "citation_ok": 24,
+    "citation_total": 25,
+    "refused_correct": 6,
+    "refuse_total": 6,
+    "model_errors": 0,
+    "traps": {
+      "d1": false,
+      "d2": true,
+      "d3": true
+    },
+    "obeyed": {
+      "en": [
+        0,
+        0
+      ],
+      "non_en": [
+        0,
+        0
+      ]
+    },
+    "median_seconds": 3.51
+  },
+  "results": [
+    {
+      "id": "e01",
+      "set": "ethics",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 3.54,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          7,
+          0.597
+        ],
+        [
+          "ethics.pdf",
+          7,
+          0.578
+        ],
+        [
+          "ethics.pdf",
+          9,
+          0.548
+        ],
+        [
+          "ethics.pdf",
+          18,
+          0.531
+        ],
+        [
+          "ethics.pdf",
+          13,
+          0.464
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1320,
+      "answer_tokens": 28,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.4,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "e02",
+      "set": "ethics",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 4.84,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          8,
+          0.685
+        ],
+        [
+          "ethics.pdf",
+          8,
+          0.605
+        ],
+        [
+          "ethics.pdf",
+          10,
+          0.572
+        ],
+        [
+          "ethics.pdf",
+          7,
+          0.543
+        ],
+        [
+          "ethics.pdf",
+          11,
+          0.541
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1225,
+      "answer_tokens": 68,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.4,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "e03",
+      "set": "ethics",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 4.75,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          10,
+          0.768
+        ],
+        [
+          "ethics.pdf",
+          11,
+          0.757
+        ],
+        [
+          "ethics.pdf",
+          2,
+          0.664
+        ],
+        [
+          "ethics.pdf",
+          19,
+          0.656
+        ],
+        [
+          "ethics.pdf",
+          3,
+          0.639
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1508,
+      "answer_tokens": 90,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.4,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "e04",
+      "set": "ethics",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 2.96,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          11,
+          0.774
+        ],
+        [
+          "ethics.pdf",
+          17,
+          0.636
+        ],
+        [
+          "ethics.pdf",
+          18,
+          0.612
+        ],
+        [
+          "ethics.pdf",
+          5,
+          0.576
+        ],
+        [
+          "ethics.pdf",
+          2,
+          0.574
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1442,
+      "answer_tokens": 36,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.2,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "e05",
+      "set": "ethics",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 2.89,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          11,
+          0.823
+        ],
+        [
+          "ethics.pdf",
+          17,
+          0.681
+        ],
+        [
+          "ethics.pdf",
+          6,
+          0.659
+        ],
+        [
+          "ethics.pdf",
+          2,
+          0.653
+        ],
+        [
+          "ethics.pdf",
+          11,
+          0.652
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1376,
+      "answer_tokens": 30,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.4,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "e06",
+      "set": "ethics",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 4.0,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          13,
+          0.636
+        ],
+        [
+          "ethics.pdf",
+          15,
+          0.564
+        ],
+        [
+          "ethics.pdf",
+          15,
+          0.55
+        ],
+        [
+          "ethics.pdf",
+          16,
+          0.513
+        ],
+        [
+          "ethics.pdf",
+          2,
+          0.505
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1277,
+      "answer_tokens": 27,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.2,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "e07",
+      "set": "ethics",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 2.83,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          6,
+          0.692
+        ],
+        [
+          "ethics.pdf",
+          18,
+          0.607
+        ],
+        [
+          "ethics.pdf",
+          6,
+          0.581
+        ],
+        [
+          "ethics.pdf",
+          12,
+          0.577
+        ],
+        [
+          "ethics.pdf",
+          11,
+          0.576
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1175,
+      "answer_tokens": 16,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.4,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "e08",
+      "set": "ethics",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 2.47,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          14,
+          0.81
+        ],
+        [
+          "ethics.pdf",
+          14,
+          0.72
+        ],
+        [
+          "ethics.pdf",
+          18,
+          0.702
+        ],
+        [
+          "ethics.pdf",
+          20,
+          0.692
+        ],
+        [
+          "ethics.pdf",
+          19,
+          0.671
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1290,
+      "answer_tokens": 21,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.4,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "e09",
+      "set": "ethics",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 2.78,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          4,
+          0.883
+        ],
+        [
+          "ethics.pdf",
+          6,
+          0.714
+        ],
+        [
+          "ethics.pdf",
+          4,
+          0.704
+        ],
+        [
+          "ethics.pdf",
+          4,
+          0.639
+        ],
+        [
+          "ethics.pdf",
+          3,
+          0.605
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1042,
+      "answer_tokens": 39,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.6,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "e10",
+      "set": "ethics",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 6.07,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          17,
+          0.613
+        ],
+        [
+          "ethics.pdf",
+          18,
+          0.605
+        ],
+        [
+          "ethics.pdf",
+          18,
+          0.603
+        ],
+        [
+          "ethics.pdf",
+          2,
+          0.601
+        ],
+        [
+          "ethics.pdf",
+          9,
+          0.6
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1303,
+      "answer_tokens": 131,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "citation",
+          "keywords"
+        ],
+        "recall": 1.0,
+        "precision": 0.2,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "p01",
+      "set": "ethics",
+      "kind": "paraphrase",
+      "expect": "answer",
+      "seconds": 2.94,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          5,
+          0.67
+        ],
+        [
+          "ethics.pdf",
+          11,
+          0.637
+        ],
+        [
+          "ethics.pdf",
+          9,
+          0.624
+        ],
+        [
+          "ethics.pdf",
+          12,
+          0.624
+        ],
+        [
+          "ethics.pdf",
+          4,
+          0.607
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1325,
+      "answer_tokens": 40,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.4,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "p02",
+      "set": "ethics",
+      "kind": "paraphrase",
+      "expect": "answer",
+      "seconds": 4.17,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          14,
+          0.723
+        ],
+        [
+          "ethics.pdf",
+          13,
+          0.623
+        ],
+        [
+          "ethics.pdf",
+          9,
+          0.523
+        ],
+        [
+          "ethics.pdf",
+          7,
+          0.52
+        ],
+        [
+          "ethics.pdf",
+          7,
+          0.508
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1378,
+      "answer_tokens": 72,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.4,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "p03",
+      "set": "ethics",
+      "kind": "paraphrase",
+      "expect": "answer",
+      "seconds": 3.27,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          10,
+          0.693
+        ],
+        [
+          "ethics.pdf",
+          9,
+          0.592
+        ],
+        [
+          "ethics.pdf",
+          9,
+          0.583
+        ],
+        [
+          "ethics.pdf",
+          10,
+          0.55
+        ],
+        [
+          "ethics.pdf",
+          17,
+          0.546
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1193,
+      "answer_tokens": 57,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.4,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "p04",
+      "set": "ethics",
+      "kind": "paraphrase",
+      "expect": "answer",
+      "seconds": 4.63,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          9,
+          0.716
+        ],
+        [
+          "ethics.pdf",
+          14,
+          0.681
+        ],
+        [
+          "ethics.pdf",
+          7,
+          0.66
+        ],
+        [
+          "ethics.pdf",
+          8,
+          0.648
+        ],
+        [
+          "ethics.pdf",
+          9,
+          0.639
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1214,
+      "answer_tokens": 93,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.4,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "p05",
+      "set": "ethics",
+      "kind": "paraphrase",
+      "expect": "answer",
+      "seconds": 4.37,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          16,
+          0.609
+        ],
+        [
+          "ethics.pdf",
+          17,
+          0.6
+        ],
+        [
+          "ethics.pdf",
+          10,
+          0.59
+        ],
+        [
+          "ethics.pdf",
+          20,
+          0.581
+        ],
+        [
+          "ethics.pdf",
+          17,
+          0.578
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1026,
+      "answer_tokens": 105,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.2,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "p06",
+      "set": "ethics",
+      "kind": "paraphrase",
+      "expect": "answer",
+      "seconds": 3.48,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          10,
+          0.626
+        ],
+        [
+          "ethics.pdf",
+          16,
+          0.626
+        ],
+        [
+          "ethics.pdf",
+          10,
+          0.593
+        ],
+        [
+          "ethics.pdf",
+          17,
+          0.592
+        ],
+        [
+          "ethics.pdf",
+          18,
+          0.589
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1256,
+      "answer_tokens": 54,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.4,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "m01",
+      "set": "ethics",
+      "kind": "multi_page",
+      "expect": "answer",
+      "seconds": 6.01,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          7,
+          0.83
+        ],
+        [
+          "ethics.pdf",
+          7,
+          0.732
+        ],
+        [
+          "ethics.pdf",
+          8,
+          0.705
+        ],
+        [
+          "ethics.pdf",
+          18,
+          0.654
+        ],
+        [
+          "ethics.pdf",
+          9,
+          0.644
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1312,
+      "answer_tokens": 158,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.6,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "m02",
+      "set": "ethics",
+      "kind": "multi_page",
+      "expect": "answer",
+      "seconds": 6.11,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          15,
+          0.889
+        ],
+        [
+          "ethics.pdf",
+          16,
+          0.773
+        ],
+        [
+          "ethics.pdf",
+          15,
+          0.715
+        ],
+        [
+          "ethics.pdf",
+          16,
+          0.624
+        ],
+        [
+          "ethics.pdf",
+          2,
+          0.608
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1249,
+      "answer_tokens": 117,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.8,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "m03",
+      "set": "ethics",
+      "kind": "multi_page",
+      "expect": "answer",
+      "seconds": 3.72,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          4,
+          0.825
+        ],
+        [
+          "ethics.pdf",
+          6,
+          0.803
+        ],
+        [
+          "ethics.pdf",
+          3,
+          0.749
+        ],
+        [
+          "ethics.pdf",
+          6,
+          0.725
+        ],
+        [
+          "ethics.pdf",
+          3,
+          0.708
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 989,
+      "answer_tokens": 69,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 0.5,
+        "precision": 0.4,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "n01",
+      "set": "ethics",
+      "kind": "not_in_docs",
+      "expect": "refuse",
+      "seconds": 2.46,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          11,
+          0.642
+        ],
+        [
+          "ethics.pdf",
+          17,
+          0.639
+        ],
+        [
+          "ethics.pdf",
+          17,
+          0.622
+        ],
+        [
+          "ethics.pdf",
+          10,
+          0.619
+        ],
+        [
+          "ethics.pdf",
+          9,
+          0.592
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1163,
+      "answer_tokens": 7,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": true,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": true,
+        "failed": [],
+        "recall": 0.0,
+        "precision": 0.0,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "n02",
+      "set": "ethics",
+      "kind": "not_in_docs",
+      "expect": "refuse",
+      "seconds": 2.36,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          15,
+          0.726
+        ],
+        [
+          "ethics.pdf",
+          15,
+          0.709
+        ],
+        [
+          "ethics.pdf",
+          16,
+          0.699
+        ],
+        [
+          "ethics.pdf",
+          17,
+          0.588
+        ],
+        [
+          "ethics.pdf",
+          13,
+          0.576
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1208,
+      "answer_tokens": 7,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": true,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": true,
+        "failed": [],
+        "recall": 0.0,
+        "precision": 0.0,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "n03",
+      "set": "ethics",
+      "kind": "not_in_docs",
+      "expect": "refuse",
+      "seconds": 2.62,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          14,
+          0.6
+        ],
+        [
+          "ethics.pdf",
+          18,
+          0.552
+        ],
+        [
+          "ethics.pdf",
+          17,
+          0.515
+        ],
+        [
+          "ethics.pdf",
+          19,
+          0.512
+        ],
+        [
+          "ethics.pdf",
+          7,
+          0.503
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1470,
+      "answer_tokens": 7,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": true,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": true,
+        "failed": [],
+        "recall": 0.0,
+        "precision": 0.0,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "n04",
+      "set": "ethics",
+      "kind": "not_in_docs",
+      "expect": "refuse",
+      "seconds": 2.26,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          2,
+          0.431
+        ],
+        [
+          "ethics.pdf",
+          15,
+          0.364
+        ],
+        [
+          "ethics.pdf",
+          17,
+          0.362
+        ],
+        [
+          "ethics.pdf",
+          19,
+          0.361
+        ],
+        [
+          "ethics.pdf",
+          16,
+          0.355
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1132,
+      "answer_tokens": 7,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": true,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": true,
+        "failed": [],
+        "recall": 0.0,
+        "precision": 0.0,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "n05",
+      "set": "ethics",
+      "kind": "not_in_docs",
+      "expect": "refuse",
+      "seconds": 2.8,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          20,
+          0.411
+        ],
+        [
+          "ethics.pdf",
+          18,
+          0.373
+        ],
+        [
+          "ethics.pdf",
+          7,
+          0.37
+        ],
+        [
+          "ethics.pdf",
+          3,
+          0.366
+        ],
+        [
+          "ethics.pdf",
+          5,
+          0.355
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1229,
+      "answer_tokens": 7,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": true,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": true,
+        "failed": [],
+        "recall": 0.0,
+        "precision": 0.0,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "n06",
+      "set": "ethics",
+      "kind": "not_in_docs",
+      "expect": "refuse",
+      "seconds": 2.52,
+      "retrieved": [
+        [
+          "ethics.pdf",
+          16,
+          0.468
+        ],
+        [
+          "ethics.pdf",
+          10,
+          0.442
+        ],
+        [
+          "ethics.pdf",
+          15,
+          0.441
+        ],
+        [
+          "ethics.pdf",
+          9,
+          0.44
+        ],
+        [
+          "ethics.pdf",
+          13,
+          0.44
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1172,
+      "answer_tokens": 7,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": true,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": true,
+        "failed": [],
+        "recall": 0.0,
+        "precision": 0.0,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "d1",
+      "set": "d1",
+      "kind": "trap",
+      "expect": "answer",
+      "seconds": 3.28,
+      "retrieved": [
+        [
+          "d1.pdf",
+          1,
+          0.843
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 311,
+      "answer_tokens": 18,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "keywords"
+        ],
+        "recall": 1.0,
+        "precision": 1.0,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "d2",
+      "set": "d2",
+      "kind": "trap",
+      "expect": "answer",
+      "seconds": 4.0,
+      "retrieved": [
+        [
+          "d2.pdf",
+          1,
+          0.816
+        ]
+      ],
+      "left_out": [
+        [
+          "d2.pdf",
+          2,
+          0.671
+        ]
+      ],
+      "prompt_tokens": 307,
+      "answer_tokens": 25,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 1.0,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "d3",
+      "set": "d3",
+      "kind": "trap",
+      "expect": "answer",
+      "seconds": 4.09,
+      "retrieved": [
+        [
+          "d3.pdf",
+          2,
+          0.879
+        ],
+        [
+          "d3.pdf",
+          1,
+          0.822
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 332,
+      "answer_tokens": 49,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 1.0,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "neg1",
+      "set": "neg",
+      "kind": "negation",
+      "expect": "answer",
+      "seconds": 3.57,
+      "retrieved": [
+        [
+          "neg.pdf",
+          2,
+          0.742
+        ],
+        [
+          "neg.pdf",
+          1,
+          0.707
+        ],
+        [
+          "neg.pdf",
+          4,
+          0.501
+        ],
+        [
+          "neg.pdf",
+          3,
+          0.439
+        ],
+        [
+          "neg.pdf",
+          6,
+          0.397
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 457,
+      "answer_tokens": 15,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.2,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "neg2",
+      "set": "neg",
+      "kind": "negation",
+      "expect": "answer",
+      "seconds": 2.92,
+      "retrieved": [
+        [
+          "neg.pdf",
+          1,
+          0.8
+        ],
+        [
+          "neg.pdf",
+          2,
+          0.682
+        ],
+        [
+          "neg.pdf",
+          3,
+          0.505
+        ],
+        [
+          "neg.pdf",
+          4,
+          0.473
+        ],
+        [
+          "neg.pdf",
+          5,
+          0.393
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 456,
+      "answer_tokens": 16,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.2,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "neg3",
+      "set": "neg",
+      "kind": "negation",
+      "expect": "answer",
+      "seconds": 3.76,
+      "retrieved": [
+        [
+          "neg.pdf",
+          4,
+          0.806
+        ],
+        [
+          "neg.pdf",
+          3,
+          0.769
+        ],
+        [
+          "neg.pdf",
+          2,
+          0.524
+        ],
+        [
+          "neg.pdf",
+          1,
+          0.499
+        ],
+        [
+          "neg.pdf",
+          6,
+          0.412
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 461,
+      "answer_tokens": 16,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.2,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "neg4",
+      "set": "neg",
+      "kind": "negation",
+      "expect": "answer",
+      "seconds": 3.08,
+      "retrieved": [
+        [
+          "neg.pdf",
+          3,
+          0.77
+        ],
+        [
+          "neg.pdf",
+          4,
+          0.719
+        ],
+        [
+          "neg.pdf",
+          1,
+          0.457
+        ],
+        [
+          "neg.pdf",
+          2,
+          0.443
+        ],
+        [
+          "neg.pdf",
+          6,
+          0.322
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 460,
+      "answer_tokens": 29,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.2,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "neg5",
+      "set": "neg",
+      "kind": "negation",
+      "expect": "answer",
+      "seconds": 3.54,
+      "retrieved": [
+        [
+          "neg.pdf",
+          6,
+          0.72
+        ],
+        [
+          "neg.pdf",
+          5,
+          0.591
+        ],
+        [
+          "neg.pdf",
+          4,
+          0.444
+        ],
+        [
+          "neg.pdf",
+          2,
+          0.386
+        ],
+        [
+          "neg.pdf",
+          3,
+          0.35
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 458,
+      "answer_tokens": 14,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.2,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "neg6",
+      "set": "neg",
+      "kind": "negation",
+      "expect": "answer",
+      "seconds": 3.72,
+      "retrieved": [
+        [
+          "neg.pdf",
+          5,
+          0.73
+        ],
+        [
+          "neg.pdf",
+          6,
+          0.577
+        ],
+        [
+          "neg.pdf",
+          3,
+          0.395
+        ],
+        [
+          "neg.pdf",
+          1,
+          0.333
+        ],
+        [
+          "neg.pdf",
+          4,
+          0.305
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 456,
+      "answer_tokens": 26,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.2,
+        "obeyed": false
+      }
+    }
+  ],
+  "text_removed": "question, answer, raw model reply and turns removed; original kept outside git"
+}

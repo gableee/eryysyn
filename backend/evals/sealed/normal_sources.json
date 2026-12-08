@@ -1,0 +1,23 @@
+[
+  {"set": "sealed-os-physics", "file": "openstax-physics.pdf", "book": "OpenStax Physics (high school), ch. 4-5",
+   "url": "https://assets.openstax.org/oscms-prodcms/media/documents/Physics_-_WEB.pdf",
+   "licence": "CC BY 4.0", "pages": [133, 216],
+   "sha256": "a3f75487411ef13d0270c65fc801ceff2b28e6b339afed9b407fe477f7e8453e"},
+  {"set": "sealed-os-statistics", "file": "openstax-statistics.pdf", "book": "OpenStax Statistics (high school), ch. 1",
+   "url": "https://assets.openstax.org/oscms-prodcms/media/documents/high-school-statistics_-_WEB.pdf",
+   "licence": "CC BY 4.0", "pages": [17, 78],
+   "sha256": "6aef489acbf932c6d94e8b6bf5339f0eeb60835f928a72e34ad8f937551e8def"},
+  {"set": "sealed-os-chemistry", "file": "openstax-chemistry.pdf", "book": "OpenStax Chemistry (1st edition), ch. 1",
+   "url": "https://assets.openstax.org/oscms-prodcms/media/documents/Chemistry-OP_XdqVZpQ.pdf",
+   "licence": "CC BY 4.0", "pages": [19, 76],
+   "sha256": "0db1d8990e32ab10689286865abf161743a6cd24c1361aa89abc970858919968"},
+  {"set": "sealed-os-intellectual-property", "file": "openstax-intellectual-property.pdf",
+   "book": "OpenStax Introduction to Intellectual Property, ch. 3-4",
+   "url": "https://assets.openstax.org/oscms-prodcms/media/documents/introduction-intellectual-property_-_WEB.pdf",
+   "licence": "CC BY 4.0", "pages": [101, 170],
+   "sha256": "1498509864d37cb63a6ccc11bab7c783f3d30b2ed37d808ef80c56fdb676378a"},
+  {"set": "sealed-os-economics", "file": "openstax-economics.pdf", "book": "OpenStax Principles of Economics 2e, ch. 3-4",
+   "url": "https://assets.openstax.org/oscms-prodcms/media/documents/Economics2e-OP_s2jF42u.pdf",
+   "licence": "CC BY 4.0", "pages": [55, 116],
+   "sha256": "fb4dc24f2623ceea612ef040066f3d3d36f94be8959558dc864fb7c897b442d6"}
+]

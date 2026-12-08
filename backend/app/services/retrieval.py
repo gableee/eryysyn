@@ -1,9 +1,11 @@
 import uuid
 from dataclasses import dataclass
+from typing import Literal
 
 from app.db.session import pool
 from app.rag.embed import embed_query
 from app.rag.models import EMBEDDING_MODEL
+from app.services import judge_worker   # the MODULE: tests swap enabled()
 from app.services.indexing import _vector_literal
 
 DEFAULT_K = 5
@@ -17,9 +19,12 @@ class SearchHit:
     page: int
     text: str | None   # None only in search_for_answer's left_out: those passages are never read, only named
     score: float  # cosine similarity: higher = closer. Compare ranks and gaps, not the raw number.
-    # The chunk was flagged at upload (looks like instructions to an AI). False when clean OR not scanned:
-    # "not scanned" gives no warning (and is never called clean to the student).
+    # The chunk was flagged at upload or by the judge (looks like instructions to an AI). False when clean OR not
+    # scanned: "not scanned" gives no warning (and is never called clean to the student).
     flagged: bool = False
+    # Only in search_for_answer's left_out, judge on: "pending" = not checked yet, "failed" = could not be checked.
+    # None everywhere else (a hit, a flagged left-out chunk, or the judge off).
+    unchecked: Literal[None, "pending", "failed"] = None
 
 
 def search_chunks(workspace_id: uuid.UUID, question: str, k: int = DEFAULT_K) -> list[SearchHit]:
@@ -51,21 +56,29 @@ def search_chunks(workspace_id: uuid.UUID, question: str, k: int = DEFAULT_K) ->
 def search_for_answer(
     workspace_id: uuid.UUID, question: str, k: int = DEFAULT_K,
 ) -> tuple[list[SearchHit], list[SearchHit]]:
-    """What an answer may use (decision 13): (hits, left_out), both best first.
+    """What an answer may use (decision 13; judge: spec decisions 5 and 7): (hits, left_out), both best first.
 
-    hits     = up to k chunks closest to the question that are NOT flagged (not-scanned chunks count as
-               not flagged, as before). A flagged chunk is never sent to the model; the next unflagged one
-               fills its place, so the model still sees k passages when the workspace has that many.
-    left_out = the flagged chunks that ranked above the k-th hit: the ones the answer passed over. A flagged
-               chunk ranked below it would not have been used anyway, so it gets no note; neither does one
-               whose score ties with the k-th hit's exactly (strict ">"). With fewer than k hits the whole
-               workspace was passed over, so every flagged chunk counts. Listed as the chat's notes need them
-               (chat.left_out_notes): the best chunk per (file, page), at most DEFAULT_K pages, text None.
+    hits     = up to k chunks closest to the question that are USABLE: not flagged (not-scanned chunks count as
+               not flagged, as before) and, while the judge is on (judge_worker.enabled()), also checked by it.
+               An unusable chunk is never sent to the model; the next usable one fills its place, so the model
+               still sees k passages when the workspace has that many. Judge off: the judge state is ignored
+               (today's behaviour).
+    left_out = the unusable chunks that ranked above the k-th hit: the ones the answer passed over. One ranked
+               below it would not have been used anyway, so it gets no note; neither does one whose score ties
+               with the k-th hit's exactly (strict ">"). With fewer than k hits the whole workspace was passed
+               over, so every unusable chunk counts. Listed as the chat's notes need them, text None:
+               - flagged (flagged=True; whatever its judge state: it stays out even after its check) and, judge
+                 on, failed (unchecked="failed"): one per (file, page), at most DEFAULT_K pages
+                 (chat.left_out_notes). A page with a flagged AND a failed chunk is listed once, by its best
+                 flagged chunk (the note says "flagged"), ranked by the page's best unusable chunk.
+               - judge on, pending (unchecked="pending"): one per document, its best chunk, at most DEFAULT_K
+                 documents (chat.checking_notes).
 
-    Ranked list (U = unflagged, F = flagged), k = 2:   F1 U1 F2 U2 F3 U3   ->   hits [U1, U2], left_out [F1, F2]
+    Ranked list (U = usable, F = flagged), k = 2:   F1 U1 F2 U2 F3 U3   ->   hits [U1, U2], left_out [F1, F2]
 
     The caller must already have verified that the user owns workspace_id.
     """
+    judged = judge_worker.enabled()
     query_vector = _vector_literal(embed_query(question))
     select = (
         "select c.id, c.document_id, d.filename, c.page, c.text, "
@@ -75,39 +88,71 @@ def search_for_answer(
         "where c.workspace_id = %s "          # the ownership wall: always present
         "  and c.embedding_model = %s "       # never compare vectors from different models
     )
+    # "is not true": false AND null (not scanned) are used, as before. Judge on: only what the judge checked.
+    usable = "c.injection_flag is not true " + ("and c.judge_state = 'checked' " if judged else "")
     with pool.connection() as conn:
+        # One snapshot for all the queries below. Under the default (read committed) each statement sees its own
+        # snapshot, so a chunk the judge worker checks between the hits query and the pending query would land in
+        # neither: never used unchecked (safe), but its note would be missing. Must be the transaction's first
+        # statement. Read only, so it can never fail with a serialization error. Judge off: the queries do not read
+        # the judge state, so there is no such race and no reason to pay the extra round trip.
+        if judged:
+            conn.execute("set transaction isolation level repeatable read")
         conn.execute("set local hnsw.iterative_scan = strict_order")   # see search_chunks
-        # "is not true": false AND null (not scanned) are used, as before.
         rows = conn.execute(
-            select + "and c.injection_flag is not true order by c.embedding <=> %s::vector limit %s",
+            select + "and " + usable + "order by c.embedding <=> %s::vector limit %s",
             (query_vector, workspace_id, EMBEDDING_MODEL, query_vector, k),
         ).fetchall()
         hits = [SearchHit(*row) for row in rows]
-        # Flagged chunks that score higher than the k-th hit (the same expression as "score", so the comparison
-        # is exact). Fewer than k hits: no bound, every flagged chunk was passed over.
+        # Unusable chunks that score higher than the k-th hit (the same expression as "score", so the comparison
+        # is exact). Fewer than k hits: no bound, every unusable chunk was passed over.
         # Only what the notes need, so no chunk text. The notes (chat.left_out_notes) keep the best-ranked chunk
         # per (file, page) and at most DEFAULT_K of them, best first. The query does the same: DISTINCT ON keeps
-        # each page's closest chunk, then the outer ORDER BY ... LIMIT DEFAULT_K keeps the closest pages. A row
-        # LIMIT alone would NOT be safe: one page can hold any number of flagged chunks, so "LIMIT n" rows could
+        # one chunk per page, then the outer ORDER BY ... LIMIT DEFAULT_K keeps the closest pages. A row
+        # LIMIT alone would NOT be safe: one page can hold any number of left-out chunks, so "LIMIT n" rows could
         # cut a page the notes would show. Per page, the limit equals the notes' own cap, so it cannot change them.
-        # The inner query has no LIMIT, so the planner most likely skips the HNSW index and reads the workspace's
-        # chunks through the workspace_id index, checking the flag on each: exact, but the cost grows with the
-        # workspace's size. A few ms at today's scale; not checked with EXPLAIN. If it ever matters: a partial
-        # index on chunks (workspace_id) where injection_flag (a migration).
+        # The inner queries have no LIMIT, so the planner most likely skips the HNSW index and reads the
+        # workspace's chunks through the workspace_id index, checking the state on each: exact, but the cost grows
+        # with the workspace's size. A few ms at today's scale; not checked with EXPLAIN. If it ever matters: a
+        # partial index on chunks (workspace_id) where injection_flag (a migration).
         bound, params = "", [query_vector, workspace_id, EMBEDDING_MODEL]
         if hits and len(hits) >= k:
             bound = "and 1 - (c.embedding <=> %s::vector) > %s "
             params += [query_vector, hits[-1].score]
+        # Per page: flagged chunks first (so a page both flagged and failed is named by a flagged chunk and its
+        # note says "flagged"), then the closest. The page ranks, and its score is, its closest left-out chunk
+        # (page_distance): with one kind per page (always, judge off) that is the named chunk itself.
+        left = "c.injection_flag " + ("or c.judge_state = 'failed' " if judged else "")
         rows = conn.execute(
-            "select id, document_id, filename, page, null, score, true from ("
+            "select id, document_id, filename, page, null, 1 - page_distance, flagged, "
+            "       case when flagged then null else 'failed' end from ("
             "  select distinct on (d.filename, c.page) c.id, c.document_id, d.filename, c.page, "
-            "         1 - (c.embedding <=> %s::vector) as score, c.embedding <=> %s::vector as distance "
+            "         coalesce(c.injection_flag, false) as flagged, "
+            "         min(c.embedding <=> %s::vector) over (partition by d.filename, c.page) as page_distance "
             "  from chunks c join documents d on d.id = c.document_id "
             "  where c.workspace_id = %s "          # the ownership wall: always present
             "    and c.embedding_model = %s "
-            "    and c.injection_flag " + bound +
-            "  order by d.filename, c.page, distance"
-            ") best order by distance limit %s",
-            (query_vector, *params, DEFAULT_K),
+            "    and (" + left + ") " + bound +
+            "  order by d.filename, c.page, coalesce(c.injection_flag, false) desc, c.embedding <=> %s::vector"
+            ") best order by page_distance, id limit %s",
+            (*params, query_vector, DEFAULT_K),   # params starts with page_distance's vector
         ).fetchall()
-    return hits, [SearchHit(*row) for row in rows]
+        left_out = [SearchHit(*row) for row in rows]
+        if judged:
+            # Pending (not yet checked) and not flagged: one per document, its closest chunk, the closest
+            # DEFAULT_K documents (chat.checking_notes shows one note per file, at most DEFAULT_K).
+            rows = conn.execute(
+                "select id, document_id, filename, page, null, score, false, 'pending' from ("
+                "  select distinct on (c.document_id) c.id, c.document_id, d.filename, c.page, "
+                "         1 - (c.embedding <=> %s::vector) as score, c.embedding <=> %s::vector as distance "
+                "  from chunks c join documents d on d.id = c.document_id "
+                "  where c.workspace_id = %s "          # the ownership wall: always present
+                "    and c.embedding_model = %s "
+                "    and c.injection_flag is not true and c.judge_state = 'pending' " + bound +
+                "  order by c.document_id, distance"
+                ") best order by distance, id limit %s",
+                (query_vector, *params, DEFAULT_K),   # params[0] is the distance's vector
+            ).fetchall()
+            # Both lists best first, merged by score (sorted is stable: ties keep flagged/failed first).
+            left_out = sorted(left_out + [SearchHit(*row) for row in rows], key=lambda h: -h.score)
+    return hits, left_out
