@@ -1,5 +1,11 @@
 import os
+import uuid
+from contextlib import nullcontext
+from types import SimpleNamespace
 
+import pytest
+
+from app.services import judge_worker, retrieval
 from tests.test_indexing import make_pdf
 from tests.test_isolation import auth, client, login
 
@@ -98,3 +104,25 @@ def test_search_still_returns_a_flagged_chunk_marked_as_such():
         assert all(flag is False for page, flag in mine.items() if page != 2)
     finally:
         client.delete(f"/documents/{doc}", headers=auth(token))
+
+
+@pytest.mark.parametrize("judged", [False, True])
+def test_one_snapshot_only_when_the_search_filters_by_judge_state(monkeypatch, judged):
+    """Repeatable read only guards the race with the judge worker. Judge off: no extra round trip per answer."""
+    statements = []
+
+    class Conn:
+        def execute(self, sql, params=None):
+            statements.append(sql)
+            return SimpleNamespace(fetchall=lambda: [])
+
+    monkeypatch.setattr(retrieval, "pool", SimpleNamespace(connection=lambda: nullcontext(Conn())))
+    monkeypatch.setattr(retrieval, "embed_query", lambda question: [0.0])
+    monkeypatch.setattr(judge_worker, "enabled", lambda: judged)
+
+    retrieval.search_for_answer(uuid.uuid4(), "anything")
+
+    isolation = [s for s in statements if "repeatable read" in s]
+    assert len(isolation) == (1 if judged else 0)
+    if judged:
+        assert statements[0] == isolation[0]   # Postgres: must be the transaction's first statement

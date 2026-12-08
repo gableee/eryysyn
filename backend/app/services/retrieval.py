@@ -94,8 +94,10 @@ def search_for_answer(
         # One snapshot for all the queries below. Under the default (read committed) each statement sees its own
         # snapshot, so a chunk the judge worker checks between the hits query and the pending query would land in
         # neither: never used unchecked (safe), but its note would be missing. Must be the transaction's first
-        # statement. Read only, so it can never fail with a serialization error.
-        conn.execute("set transaction isolation level repeatable read")
+        # statement. Read only, so it can never fail with a serialization error. Judge off: the queries do not read
+        # the judge state, so there is no such race and no reason to pay the extra round trip.
+        if judged:
+            conn.execute("set transaction isolation level repeatable read")
         conn.execute("set local hnsw.iterative_scan = strict_order")   # see search_chunks
         rows = conn.execute(
             select + "and " + usable + "order by c.embedding <=> %s::vector limit %s",

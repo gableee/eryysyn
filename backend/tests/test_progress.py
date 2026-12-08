@@ -221,3 +221,26 @@ def test_user_b_never_sees_user_a_documents_or_counts(user_a, user_b):
     finally:
         _delete(user_b, doc_b)
         _delete(user_a, doc_a)
+
+
+def test_judge_off_the_list_runs_no_check_query(user_a, monkeypatch):
+    """The judge is off by default: the Library must not pay database round trips per document for it."""
+    docs = [_upload(user_a, PAGES[0], name=f"off-{i}.pdf")["id"] for i in range(2)]
+    try:
+        monkeypatch.setattr(judge_worker, "enabled", lambda: False)
+        monkeypatch.setattr(judge_worker, "status", lambda: "off_setting")
+
+        class NoQueries:
+            def connection(self):
+                raise AssertionError("progress queried the database with the judge off")
+
+        monkeypatch.setattr(progress, "pool", NoQueries())   # the list endpoint has its own `pool` name
+        for doc in docs:
+            assert _listed(user_a, doc)["check"] == {
+                "state": "off", "checked": 0, "total": 0, "failed_pages": [], "failed_passages": 0,
+                "seconds_left": None, "worker": "off_setting",
+            }
+    finally:
+        monkeypatch.undo()
+        for doc in docs:
+            _delete(user_a, doc)

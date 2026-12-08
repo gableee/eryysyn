@@ -47,6 +47,11 @@ def estimate(document_id: uuid.UUID) -> int | None:
 
 def check_info(document_id: uuid.UUID) -> dict:
     """The `check` object of a document's JSON. The caller has already checked ownership."""
+    if not judge_worker.enabled():
+        # Judge off: the UI shows no counts and answers use every passage, so ask the database nothing. A query here
+        # runs once per document on every Library load.
+        return {"state": "off", "checked": 0, "total": 0, "failed_pages": [], "failed_passages": 0,
+                "seconds_left": None, "worker": judge_worker.status()}
     with pool.connection() as conn:
         total, checked, pending, failed_passages = conn.execute(
             "select count(*), count(*) filter (where judge_state = 'checked'), "
@@ -58,11 +63,7 @@ def check_info(document_id: uuid.UUID) -> dict:
             "select distinct page from chunks where document_id = %s and judge_state = 'failed' order by page",
             (document_id,),
         ).fetchall()
-    if not judge_worker.enabled():
-        state = "off"
-        failed, failed_passages = [], 0     # judge off: answers use those passages, so never report them as unused
-    else:
-        state = "checking" if pending else "done"
+    state = "checking" if pending else "done"
     return {
         "state": state,
         "checked": checked,
