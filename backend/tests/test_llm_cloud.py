@@ -8,7 +8,7 @@ import pytest
 
 from app.core.config import settings
 from app.llm import client
-from app.llm.client import LLMError, LLMUnavailable, generate
+from app.llm.client import LLMError, LLMNoAccess, LLMUnavailable, generate
 
 KEY = "sk-test-not-a-real-key"
 
@@ -145,3 +145,19 @@ def test_ollama_path_is_unchanged_when_the_provider_is_ollama(monkeypatch):
     monkeypatch.setattr(client.httpx, "post", fake_post)
     assert generate("s", "u") == "Local."
     assert seen["url"] == f"{settings.ollama_url}/api/chat"
+
+
+@pytest.mark.parametrize("status", [401, 402])
+def test_a_refused_key_or_empty_balance_is_its_own_error_type(monkeypatch, status):
+    monkeypatch.setattr(client.httpx, "post", lambda url, json, headers, timeout: reply(status, {}))
+    client.use_provider("deepseek")
+    with pytest.raises(LLMNoAccess):          # retrying cannot fix it; a kind of LLMError
+        generate("s", "u")
+
+
+def test_other_errors_are_not_no_access(monkeypatch):
+    monkeypatch.setattr(client.httpx, "post", lambda url, json, headers, timeout: reply(429, {}))
+    client.use_provider("deepseek")
+    with pytest.raises(LLMError) as caught:
+        generate("s", "u")
+    assert not isinstance(caught.value, LLMNoAccess)

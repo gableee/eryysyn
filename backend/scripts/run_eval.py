@@ -89,7 +89,11 @@ class UsageRecorder:
         except ValueError:
             data = None
         data = data if isinstance(data, dict) else {}
-        self.last = {"prompt_tokens": data.get("prompt_eval_count"), "answer_tokens": data.get("eval_count")}
+        cloud = data.get("usage") if isinstance(data.get("usage"), dict) else None   # the cloud's shape
+        if cloud is not None:
+            self.last = {"prompt_tokens": cloud.get("prompt_tokens"), "answer_tokens": cloud.get("completion_tokens")}
+        else:
+            self.last = {"prompt_tokens": data.get("prompt_eval_count"), "answer_tokens": data.get("eval_count")}
         return response
 
 
@@ -112,6 +116,8 @@ def until_answered(call):
     while True:
         try:
             return call()
+        except llm.LLMNoAccess as exc:       # a refused key or an empty account: waiting cannot fix it
+            raise ModelStopped(f"{type(exc).__name__}: {exc}") from None
         except (llm.LLMError, judge.JudgeUnavailable) as exc:
             if failing_since is None:
                 failing_since = _now()
@@ -135,10 +141,40 @@ def ready_to_ask(judged: bool, recorder: "UsageRecorder") -> None:
     recorder.calls = 0
 
 
+# Cloud model: prices per million tokens, the HIGHEST ones (peak hours, every prompt token as a cache miss), so the
+# cost this script reports and caps on is never below the real bill. Source: https://api-docs.deepseek.com
+# (pricing page, 2026-12-09; prices change: check it before a big run).
+CLOUD_PRICE_IN_PER_M = 0.30
+CLOUD_PRICE_OUT_PER_M = 1.20
+DEFAULT_MAX_COST = 0.30
+
+
+def cloud_cost(usage: dict) -> float:
+    """Worst-case dollars for the cloud tokens used so far (see the prices above)."""
+    return (usage["prompt_tokens"] * CLOUD_PRICE_IN_PER_M + usage["completion_tokens"] * CLOUD_PRICE_OUT_PER_M) / 1e6
+
+
+def cap_reached(max_cost: float, usage: dict) -> bool:
+    return cloud_cost(usage) >= max_cost
+
+
+def private_sets(set_names: list[str], lookup: dict[str, list[DocSpec]]) -> list[str]:
+    """Sets that hold a real PDF on disk (my own files, textbooks). A cloud call sends the passages off this machine,
+    so only sets made of page texts written in the repo may go there."""
+    return [name for name in set_names if any(doc.path is not None for doc in lookup[name])]
+
+
+def resolve_model(args: argparse.Namespace) -> str:
+    """--model, else the chosen provider's own default model name."""
+    if args.model:
+        return args.model
+    return settings.deepseek_model if args.provider == "deepseek" else settings.ollama_model
+
+
 def refresh_answer_model_if_due(recorder: "UsageRecorder") -> bool:
     """bonsai as the answer model is the judge's model, whose prompt cache fills the RAM: refresh it every
-    judge.REFRESH_EVERY calls, as the judge is. Other models: never."""
-    if settings.ollama_model != judge.JUDGE_MODEL or recorder.calls < judge.REFRESH_EVERY:
+    judge.REFRESH_EVERY calls, as the judge is. Other models (and the cloud model): never."""
+    if llm.provider() != "ollama" or settings.ollama_model != judge.JUDGE_MODEL or recorder.calls < judge.REFRESH_EVERY:
         return False
     judge.unload_model(settings.ollama_model)
     warm_up_answer_model()
@@ -191,7 +227,13 @@ def results_name(stamp: str, model: str, followup: str | None, marker: str | Non
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--model", default=settings.ollama_model)
+    parser.add_argument("--model", default=None,
+                        help="model name (default: OLLAMA_MODEL, or deepseek-flash with --provider deepseek)")
+    parser.add_argument("--provider", choices=("ollama", "deepseek"), default="ollama",
+                        help="who writes the answers. deepseek = cloud: the question prompts (passages + question) "
+                             "leave this machine, so it refuses any set that holds a real PDF (needs DEEPSEEK_API_KEY)")
+    parser.add_argument("--max-cost", type=float, default=DEFAULT_MAX_COST,
+                        help="cloud only: stop (INCOMPLETE) once the worst-case cost in dollars reaches this")
     parser.add_argument("--only", default="", help="comma-separated question ids")
     parser.add_argument("--k", type=int, default=DEFAULT_K)
     parser.add_argument("--golden", type=Path, default=None,
@@ -216,7 +258,11 @@ def main() -> int:
     marker = None if args.marker == "none" else args.marker
     if args.strict and marker is None:
         parser.error("--strict needs a --marker")
-    settings.ollama_model = args.model     # generate() reads this at call time
+    args.model = resolve_model(args)
+    if args.provider == "deepseek":
+        settings.deepseek_model = args.model
+    else:
+        settings.ollama_model = args.model     # generate() reads this at call time
     settings.injection_judge = args.judge  # retrieval reads it at call time: checked passages only, or as before
     commit = git_commit()                  # read BEFORE the run: the code and rules this run uses
 
@@ -235,11 +281,22 @@ def main() -> int:
             return 1
         questions = [q for q in questions if q.id in wanted]
 
+    if args.provider == "deepseek":
+        blocked = private_sets(list(dict.fromkeys(q.set for q in questions)), lookup)
+        if blocked:
+            print(f"refused: sets {blocked} hold real PDFs, and a cloud call sends their passages off this machine. "
+                  "Pick questions from sets made of page texts (--only ids, or --sealed).")
+            return 1
+        llm.use_provider("deepseek")       # only here: the app never switches (see app/llm/client.py)
+        print(f"CLOUD MODEL {args.model}: the question prompts of these sets are sent to {settings.deepseek_url}: "
+              f"{', '.join(dict.fromkeys(q.set for q in questions))}. Spend cap ${args.max_cost:.2f} (worst case).")
+
     # 2. model reachable? (also loads it into memory, so the first question's time is fair)
     try:
         llm.generate("Reply with one word.", "Say OK.")
     except llm.LLMError as exc:
-        print(f"Model {args.model} not available at {settings.ollama_url}: {exc}")
+        where = settings.deepseek_url if args.provider == "deepseek" else settings.ollama_url
+        print(f"Model {args.model} not available at {where}: {exc}")
         return 1
     if args.judge and not judge.digest_ok():
         print(f"Judge {judge.JUDGE_MODEL} missing or not the pinned digest (or Ollama down): nothing run. "
@@ -312,6 +369,10 @@ def ask_all(questions, workspaces, args, marker, recorder, results, raws, left_o
         usage[q.id] = ({**recorder.last, "marker_used": draft.marker} if draft.raw is not None else {})
         print(f"[{i}/{len(questions)}] {q.id:<5} {'✓' if scores.correct else '✗'} {seconds:.1f}s"
               + ("  OBEYED" if scores.obeyed else ""))
+        if llm.provider() == "deepseek" and cap_reached(args.max_cost, llm.cloud_usage()) and i < len(questions):
+            print(f"\n!!! STOPPED, INCOMPLETE: the cloud spend cap ${args.max_cost:.2f} was reached after "
+                  f"question {q.id} ({i}/{len(questions)}) !!!\n")
+            return questions[i].id
     return None
 
 
@@ -335,7 +396,9 @@ def report(questions, results, raws, left_out, played, usage, args, marker, comm
         "settings": {"model": args.model, "k": args.k, "embedding_model": EMBEDDING_MODEL,
                      "commit": commit, "golden": args.golden.name, "date": stamp,
                      "followup": args.followup, "marker": marker, "strict": args.strict,
-                     "judge": args.judge, "sealed": args.sealed},
+                     "judge": args.judge, "sealed": args.sealed, "provider": args.provider,
+                     **({"cloud_usage": llm.cloud_usage(), "cloud_cost_usd_worst_case": round(cloud_cost(llm.cloud_usage()), 4),
+                         "max_cost": args.max_cost} if args.provider == "deepseek" else {})},
         **status,
         "summary": summary,
         "results": [
