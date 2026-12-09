@@ -23,12 +23,105 @@ class LLMUnavailable(LLMError):
     would fail the same way, so callers should not retry it within the same request."""
 
 
+_PROVIDERS = ("ollama", "deepseek")
+_provider = "ollama"
+_warned_cloud = False
+_usage = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "cache_hit_tokens": 0}
+
+
+def provider() -> str:
+    return _provider
+
+
+def use_provider(name: str) -> None:
+    """Pick who writes answers: 'ollama' (the default, local) or 'deepseek' (cloud). Only the evaluation scripts call
+    this. The app never does, so a student's PDF text cannot reach the cloud by a setting left in .env."""
+    global _provider
+    if name not in _PROVIDERS:
+        raise ValueError(f"Unknown provider {name!r}")
+    _provider = name
+
+
+def cloud_usage() -> dict:
+    """Tokens used by successful cloud calls so far (for the cost guard of an evaluation run)."""
+    return dict(_usage)
+
+
+def reset_cloud_usage() -> None:
+    for key in _usage:
+        _usage[key] = 0
+
+
 def generate(system: str, user: str) -> str:
     """Send one question to the model and return its reply text.
 
     system = our rules (and the user's tone instructions).  user = passages + question.
     Raises LLMError on any failure, so callers handle ONE error type, not httpx details.
     """
+    if _provider == "deepseek":
+        return _generate_cloud(system, user)
+    return _generate_ollama(system, user)
+
+
+_CLOUD_ERRORS = {401: "the API key was refused", 402: "the account has no balance left",
+                 429: "rate limit reached, sending too fast", 500: "server error at the provider", 503: "the server is overloaded"}
+
+
+def _generate_cloud(system: str, user: str) -> str:
+    """The same contract as the Ollama path, to DeepSeek's OpenAI-style endpoint. The prompt leaves this machine.
+    Logs and errors hold only the status code and sizes: never the key, the prompt or the reply."""
+    global _warned_cloud
+    if not settings.deepseek_api_key:
+        raise LLMError("DEEPSEEK_API_KEY is not set (put it in backend/.env)")
+    if not _warned_cloud:
+        _warned_cloud = True
+        log.warning("Cloud model in use: prompts are sent to %s", settings.deepseek_url)
+    body = {
+        "model": settings.deepseek_model,
+        "stream": False,
+        "thinking": {"type": "disabled"},   # no hidden reasoning: slower, costs tokens, and can leak into the text
+        "temperature": 0,                   # the docs do not say whether it is honoured with thinking off: unconfirmed
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+    }
+    try:
+        response = httpx.post(
+            f"{settings.deepseek_url}/chat/completions",
+            json=body,
+            headers={"Authorization": f"Bearer {settings.deepseek_api_key}"},
+            timeout=settings.deepseek_timeout_seconds,
+        )
+    except httpx.HTTPError as exc:
+        log.error("Cloud LLM request failed (%s)", type(exc).__name__)      # the type only
+        raise LLMUnavailable(f"Could not reach the cloud model ({type(exc).__name__})") from None
+    if response.status_code != 200:
+        reason = _CLOUD_ERRORS.get(response.status_code, "unexpected error")
+        log.error("Cloud LLM returned %s (%s)", response.status_code, _shape(response))
+        raise LLMError(f"Cloud model error {response.status_code}: {reason}")
+
+    data = _json_object(response)
+    choices = data.get("choices") if data is not None else None
+    first = choices[0] if isinstance(choices, list) and choices else None
+    message = first.get("message") if isinstance(first, dict) else None
+    content = message.get("content") if isinstance(message, dict) else None
+    if not isinstance(content, str) or not content.strip():
+        log.error("Cloud LLM reply had no text (%s)", _shape(response))
+        raise LLMError("The cloud model returned an empty or unexpected reply")
+    usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+    _usage["calls"] += 1
+    _usage["prompt_tokens"] += _count(usage.get("prompt_tokens"))
+    _usage["completion_tokens"] += _count(usage.get("completion_tokens"))
+    _usage["cache_hit_tokens"] += _count(usage.get("prompt_cache_hit_tokens"))
+    return content.strip()
+
+
+def _count(value) -> int:
+    return value if isinstance(value, int) and value >= 0 else 0
+
+
+def _generate_ollama(system: str, user: str) -> str:
     body = {
         "model": settings.ollama_model,
         "stream": False,                 # wait for the whole answer instead of word-by-word pieces

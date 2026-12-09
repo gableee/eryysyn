@@ -13,6 +13,15 @@ class Settings(BaseSettings):
     ollama_model: str = "bonsai-2:4b"
     ollama_timeout_seconds: float = 180  # the first call loads the model into memory (~45 s here)
 
+    # A cloud model (DeepSeek) for EVALUATION RUNS only. There is deliberately no setting that picks the provider:
+    # the app always uses Ollama, and only a script can switch to the cloud (app/llm/client.py use_provider), because a
+    # cloud call sends the prompt, which holds the student's PDF text, off this machine. Put the key in .env as
+    # DEEPSEEK_API_KEY. Model id from the provider's pricing page ("deepseek-flash" = DeepSeek-V4.1-Flash).
+    deepseek_api_key: str = Field("", repr=False)
+    deepseek_url: str = "https://api.deepseek.com"
+    deepseek_model: str = "deepseek-flash"
+    deepseek_timeout_seconds: float = 120
+
     # Load the claim checker at startup, in a background thread, so the first answer does not wait for it.
     # CLAIM_CHECK_WARM_UP=false turns it off (the tests do, in tests/conftest.py: they never load the real model).
     claim_check_warm_up: bool = True
