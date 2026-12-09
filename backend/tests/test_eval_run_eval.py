@@ -167,3 +167,79 @@ def test_a_run_is_complete_only_with_every_passage_checked_and_every_question_as
     assert run_eval.completeness([], "s07") == {"complete": False, "unchecked_passages": [], "stopped_at": "s07"}
     assert run_eval.results_name("2026-12-07_101010", "qwen3.5:9b", None, None, False, sealed=True,
                                  complete=False) == "2026-12-07_101010_qwen3.5-9b_sealed_INCOMPLETE"
+
+
+# --- cloud model (DeepSeek): never on private files, a spend cap, no pointless retries --------------------------
+
+def test_the_provider_defaults_to_ollama_and_there_is_a_spend_cap(run_eval):
+    args = run_eval.build_parser().parse_args([])
+    assert args.provider == "ollama"
+    assert args.max_cost == 0.30
+    assert run_eval.build_parser().parse_args(["--provider", "deepseek"]).provider == "deepseek"
+
+
+def test_each_provider_has_its_own_default_model_name(run_eval, monkeypatch):
+    monkeypatch.setattr(settings, "ollama_model", "local-m")
+    monkeypatch.setattr(settings, "deepseek_model", "cloud-m")
+    parse = run_eval.build_parser().parse_args
+    assert run_eval.resolve_model(parse([])) == "local-m"
+    assert run_eval.resolve_model(parse(["--provider", "deepseek"])) == "cloud-m"
+    assert run_eval.resolve_model(parse(["--provider", "deepseek", "--model", "other"])) == "other"
+    assert run_eval.resolve_model(parse(["--model", "qwen3.5:9b"])) == "qwen3.5:9b"
+
+
+def test_a_set_with_a_real_pdf_may_not_go_to_the_cloud(run_eval, monkeypatch):
+    lookup = {
+        "mine": [DocSpec("mine.pdf", path=Path("/somewhere/mine.pdf"))],
+        "made": [DocSpec("made.pdf", pages=("A made-up page.",))],
+        "mixed": [DocSpec("a.pdf", pages=("x",)), DocSpec("b.pdf", path=Path("/somewhere/b.pdf"))],
+    }
+    assert run_eval.private_sets(["mine", "made", "mixed"], lookup) == ["mine", "mixed"]
+    assert run_eval.private_sets(["made"], lookup) == []
+
+
+def test_the_real_everyday_sets_split_as_expected(run_eval):
+    assert "ethics" in run_eval.private_sets(list(SETS), SETS)          # my own PDF
+    assert "d2" not in run_eval.private_sets(list(SETS), SETS)          # a page text written in the repo
+
+
+def test_the_cost_is_the_worst_case_price_so_the_cap_is_safe(run_eval):
+    usage = {"calls": 3, "prompt_tokens": 1_000_000, "completion_tokens": 1_000_000, "cache_hit_tokens": 900_000}
+    assert run_eval.cloud_cost(usage) == pytest.approx(1.50)       # peak prices, every prompt token as a cache miss
+    assert run_eval.cloud_cost({"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "cache_hit_tokens": 0}) == 0
+
+
+def test_the_cap_stops_at_or_over_the_limit(run_eval):
+    spent = {"calls": 1, "prompt_tokens": 1_000_000, "completion_tokens": 0, "cache_hit_tokens": 0}   # $0.30
+    assert run_eval.cap_reached(0.30, spent) is True
+    assert run_eval.cap_reached(0.31, spent) is False
+
+
+def test_a_refused_key_or_empty_account_stops_at_once_without_retrying(run_eval, clock):
+    from app.llm import client as llm
+
+    def no_access():
+        raise llm.LLMNoAccess("Cloud model error 402: the account has no balance left")
+
+    with pytest.raises(run_eval.ModelStopped):
+        run_eval.until_answered(no_access)
+    assert clock.sleeps == []          # retrying for a minute cannot fix a key or a balance
+
+
+def test_the_cloud_model_is_never_reloaded_like_bonsai(run_eval, monkeypatch):
+    from app.llm import client as llm
+    monkeypatch.setattr(settings, "ollama_model", run_eval.judge.JUDGE_MODEL)   # the local default is the judge's model
+    monkeypatch.setattr(llm, "_provider", "deepseek")
+    recorder = run_eval.UsageRecorder(lambda *a, **k: None)
+    recorder.calls = 999
+    assert run_eval.refresh_answer_model_if_due(recorder) is False
+
+
+def test_the_recorder_reads_the_cloud_usage_shape_too(run_eval):
+    class Reply:
+        def json(self):
+            return {"choices": [], "usage": {"prompt_tokens": 7, "completion_tokens": 4}}
+
+    recorder = run_eval.UsageRecorder(lambda *a, **k: Reply())
+    recorder("url")
+    assert recorder.last == {"prompt_tokens": 7, "answer_tokens": 4}

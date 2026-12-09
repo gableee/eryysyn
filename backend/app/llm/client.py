@@ -52,6 +52,10 @@ def reset_cloud_usage() -> None:
         _usage[key] = 0
 
 
+class LLMNoAccess(LLMError):
+    """The cloud refused the key (401) or the account has no balance (402). Retrying cannot fix it."""
+
+
 def generate(system: str, user: str) -> str:
     """Send one question to the model and return its reply text.
 
@@ -99,7 +103,8 @@ def _generate_cloud(system: str, user: str) -> str:
     if response.status_code != 200:
         reason = _CLOUD_ERRORS.get(response.status_code, "unexpected error")
         log.error("Cloud LLM returned %s (%s)", response.status_code, _shape(response))
-        raise LLMError(f"Cloud model error {response.status_code}: {reason}")
+        error = LLMNoAccess if response.status_code in (401, 402) else LLMError
+        raise error(f"Cloud model error {response.status_code}: {reason}")
 
     data = _json_object(response)
     choices = data.get("choices") if data is not None else None
