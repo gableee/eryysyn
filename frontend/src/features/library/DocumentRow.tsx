@@ -9,6 +9,7 @@ import {
   CHECKING_TEXT, JUDGE_OFF_DIGEST, NOT_RESPONDING, pagesText, PAUSED_FOR_ANSWERS, progressText, uncheckedPagesText,
 } from '../chat/injectionCopy'
 import { formatAdded } from './formatAdded'
+import { NO_TEXT_NOTE, NO_TEXT_STATUS } from './readableCopy'
 import styles from './Library.module.css'
 import type { DocumentCheck, LibraryDocument, UploadingDocument } from './types'
 
@@ -34,6 +35,9 @@ export function DocumentRow({ doc, onRetry, onDelete, busy = false }: Props) {
     )
   }
 
+  // indexed, but a scanned PDF: "Ready" would be untrue, the student would think the answer is just not in the file
+  const noText = 'readable' in doc && doc.readable === false && doc.status === 'indexed'
+
   return (
     <motion.li className={styles.row} {...motionProps}>
       <span className={styles.title}>
@@ -46,7 +50,7 @@ export function DocumentRow({ doc, onRetry, onDelete, busy = false }: Props) {
       <span className={styles.added}>
         {'created_at' in doc && <><span className={styles.addedLabel}>Added </span>{formatAdded(doc.created_at)}</>}
       </span>
-      <Status status={doc.status} stuck={doc.status === 'uploaded' && !!onRetry} />
+      <Status status={doc.status} stuck={doc.status === 'uploaded' && !!onRetry} noText={noText} />
       <span className={styles.actions}>
         {(doc.status === 'failed' || doc.status === 'uploaded') && onRetry && (
           <Button variant="secondary" onClick={onRetry} busy={busy}>Try again</Button>
@@ -57,6 +61,7 @@ export function DocumentRow({ doc, onRetry, onDelete, busy = false }: Props) {
             onClick={() => setConfirming(true)}><Trash2 size={18} aria-hidden="true" /></Button>
         )}
       </span>
+      {noText && <p className={styles.flagNote}><span className={styles.flagMark} aria-hidden="true">!</span>{NO_TEXT_NOTE}</p>}
       {'flagged_pages' in doc && doc.flagged_pages && doc.flagged_pages.length > 0 && (
         <p className={styles.flagNote}><span className={styles.flagMark} aria-hidden="true">!</span>{pagesText(doc.flagged_pages)}</p>
       )}
@@ -65,7 +70,8 @@ export function DocumentRow({ doc, onRetry, onDelete, busy = false }: Props) {
   )
 }
 
-function Status({ status, stuck }: { status: LibraryDocument['status'] | 'uploading'; stuck?: boolean }) {
+function Status({ status, stuck, noText }: { status: LibraryDocument['status'] | 'uploading'; stuck?: boolean; noText?: boolean }) {
+  if (noText) return <span className={`${styles.status} ${styles.warn}`}><CircleAlert size={16} aria-hidden="true" />{NO_TEXT_STATUS}</span>
   if (stuck) return <span className={`${styles.status} ${styles.bad}`}><CircleAlert size={16} aria-hidden="true" />Didn't finish reading</span>
   if (status === 'indexed') return <span className={`${styles.status} ${styles.ok}`}><CircleCheck size={16} aria-hidden="true" />Ready</span>
   if (status === 'failed') return <span className={`${styles.status} ${styles.bad}`}><CircleAlert size={16} aria-hidden="true" />Couldn't read it</span>

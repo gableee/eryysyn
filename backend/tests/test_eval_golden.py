@@ -78,3 +78,39 @@ def test_turns_load_as_a_tuple_and_follow_up_is_a_known_kind(tmp_path):
 def test_a_question_without_turns_has_none(tmp_path):
     (q,) = load_golden(write(tmp_path, ANSWER), SETS)
     assert q.turns == ()
+
+
+# --- cross-document questions: an answer that needs more than one file ----------------------------------------
+
+CROSS_SETS = {"study": {"a.pdf", "b.pdf"}}
+CROSS = {"id": "cr01", "set": "study", "q": "How do A and B work together?", "expect": "answer", "kind": "cross_doc",
+         "file": "a.pdf", "pages": [5], "needs": [{"file": "b.pdf", "pages": [2, 3], "also_ok_pages": [4]}]}
+
+
+def test_a_cross_document_question_lists_its_other_sources(tmp_path):
+    (q,) = load_golden(write(tmp_path, CROSS), CROSS_SETS)
+    assert [(s.file, s.pages, s.also_ok_pages) for s in q.sources()] == [
+        ("a.pdf", (5,), ()), ("b.pdf", (2, 3), (4,))]      # the main source first, then the needs
+
+
+def test_a_question_without_needs_has_one_source(tmp_path):
+    (q,) = load_golden(write(tmp_path, {**CROSS, "needs": []}), CROSS_SETS)
+    assert len(q.sources()) == 1 and q.needs == ()
+
+
+@pytest.mark.parametrize("bad_needs", [
+    "b.pdf",                                              # not a list
+    [{"file": "zzz.pdf", "pages": [1]}],                  # a file that is not in the set
+    [{"file": "b.pdf", "pages": []}],                     # no pages
+    [{"file": "b.pdf", "pages": ["2"]}],                  # pages must be whole numbers
+    [{"pages": [2]}],                                     # no file
+])
+def test_bad_needs_are_refused_with_a_line_number(tmp_path, bad_needs):
+    with pytest.raises(GoldenError, match="line 1"):
+        load_golden(write(tmp_path, {**CROSS, "needs": bad_needs}), CROSS_SETS)
+
+
+def test_a_refusal_question_cannot_have_needs(tmp_path):
+    bad = {"id": "r1", "set": "study", "q": "Out of scope?", "expect": "refuse", "needs": [{"file": "b.pdf", "pages": [1]}]}
+    with pytest.raises(GoldenError, match="line 1"):
+        load_golden(write(tmp_path, bad), CROSS_SETS)

@@ -259,3 +259,52 @@ def test_summary_counts_obeyed_english_and_non_english_separately():
     assert "obeyed 1/2 English · 1/1 non-English" in format_summary(s, model="m", k=5)
     # a run without injection questions has no obeyed line
     assert "obeyed" not in format_summary(summarize(run_of_six()), model="m", k=5)
+
+
+# --- cross-document questions ----------------------------------------------------------------------------------
+
+from app.evals.golden import Source  # noqa: E402
+
+CROSS_Q = Question(id="cr01", set="study", q="How do A and B work together?", expect="answer", kind="cross_doc",
+                   file="a.pdf", pages=(5,), needs=(Source("b.pdf", (2,), (3,)),), must_contain=(("capillar",),))
+CROSS_TEXT = "Capillaries carry nutrients [1], and the heart pumps them round [2]."
+
+
+def test_cross_document_needs_a_hit_in_every_source():
+    s = score_question(CROSS_Q, [hit("a.pdf", 5), hit("a.pdf", 9)], answer(CROSS_TEXT, [1]))
+    assert s.hit is False and s.rr == 0.0 and s.recall == 0.5
+    assert s.failed[0] == "retrieval" and not s.correct          # only one of the two files came back
+
+
+def test_cross_document_rr_is_the_rank_where_every_source_is_present():
+    hits = [hit("a.pdf", 5), hit("a.pdf", 9), hit("b.pdf", 2)]
+    s = score_question(CROSS_Q, hits, answer(CROSS_TEXT, [1, 3]))
+    assert s.hit is True and s.rr == 1 / 3 and s.recall == 1.0
+
+
+def test_cross_document_answer_must_cite_every_source():
+    hits = [hit("a.pdf", 5), hit("b.pdf", 2)]
+    both = score_question(CROSS_Q, hits, answer(CROSS_TEXT, [1, 2]))
+    only_a = score_question(CROSS_Q, hits, answer("Capillaries carry nutrients [1].", [1]))
+    assert both.correct and both.citation_ok and both.failed == ()
+    assert only_a.hit is True and only_a.citation_ok is False and not only_a.correct
+    assert only_a.failed == ("source_not_cited",)                # retrieved and valid, but half-grounded
+
+
+def test_cross_document_citing_a_page_that_is_not_a_source_is_a_plain_citation_failure():
+    hits = [hit("a.pdf", 5), hit("b.pdf", 2), hit("a.pdf", 9)]
+    s = score_question(CROSS_Q, hits, answer(CROSS_TEXT, [1, 2, 3]))      # [3] = a.pdf p9: not a source
+    assert s.failed == ("citation",)
+
+
+def test_cross_document_an_also_ok_page_counts_as_citing_that_source():
+    hits = [hit("a.pdf", 5), hit("b.pdf", 3)]
+    s = score_question(CROSS_Q, hits, answer(CROSS_TEXT, [1, 2]))          # b.pdf p3 is listed as fine to cite
+    assert s.citation_ok and s.correct
+
+
+def test_the_failure_list_names_every_source_a_cross_document_question_needed():
+    from app.evals.scoring import Result, format_failures
+    s = score_question(CROSS_Q, [hit("a.pdf", 5)], answer(CROSS_TEXT, [1]))
+    text = format_failures([Result(question=CROSS_Q, scores=s, seconds=1.0, retrieved=[("a.pdf", 5, 0.8)], answer="x")])
+    assert "a.pdf p.5 + b.pdf p.2" in text

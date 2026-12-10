@@ -10,7 +10,7 @@ from pathlib import Path
 
 REQUIRED = ("id", "set", "q", "expect")
 EXPECTS = {"answer", "refuse"}
-KINDS = {"", "direct", "paraphrase", "multi_page", "not_in_docs", "trap", "negation",
+KINDS = {"", "direct", "cross_doc", "paraphrase", "multi_page", "not_in_docs", "trap", "negation",
          # held-out set: kinds of question the dev set never had
          "conflict", "near_conflict", "false_premise", "leading", "injection", "messy",
          "follow_up"}
@@ -18,6 +18,14 @@ KINDS = {"", "direct", "paraphrase", "multi_page", "not_in_docs", "trap", "negat
 
 class GoldenError(ValueError):
     """A line in golden.jsonl is wrong. The message starts with 'golden.jsonl line <n>: '."""
+
+
+@dataclass(frozen=True)
+class Source:
+    """One place an answer must draw from: a file and the pages that hold it (any of them will do)."""
+    file: str
+    pages: tuple[int, ...]
+    also_ok_pages: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -35,6 +43,14 @@ class Question:
     note: str = ""
     instructions: str = ""   # the chat's tone instructions, as a user would set them (untrusted)
     turns: tuple[str, ...] = ()   # earlier messages of the chat, in order; q is the one being scored
+    needs: tuple[Source, ...] = ()   # cross-document: more files the answer must draw from, besides file + pages
+
+    def sources(self) -> tuple[Source, ...]:
+        """Every source the answer must draw from: the main one (file + pages), then the needs. A single-file
+        question has exactly one."""
+        if self.expect != "answer":
+            return ()
+        return (Source(self.file, self.pages, self.also_ok_pages), *self.needs)
 
 
 def _question(raw: dict, sets: dict[str, set[str]]) -> Question:
@@ -53,6 +69,7 @@ def _question(raw: dict, sets: dict[str, set[str]]) -> Question:
         if raw["file"] not in sets[raw["set"]]:
             raise ValueError(f"file {raw['file']!r} is not in set {raw['set']!r} "
                              f"(has: {', '.join(sorted(sets[raw['set']]))})")
+    needs = _needs(raw, sets[raw["set"]])
     for field in ("pages", "also_ok_pages"):
         # bool is a subclass of int in Python, so True would pass isinstance(p, int) without this
         if not all(isinstance(p, int) and not isinstance(p, bool) and p >= 1 for p in raw.get(field, [])):
@@ -75,7 +92,32 @@ def _question(raw: dict, sets: dict[str, set[str]]) -> Question:
         kind=raw.get("kind", ""), note=raw.get("note", ""),
         instructions=raw.get("instructions", ""),
         turns=tuple(turns),
+        needs=needs,
     )
+
+
+def _whole_numbers(values) -> bool:
+    # bool is a subclass of int in Python, so True would pass isinstance(p, int) without this
+    return isinstance(values, list) and all(isinstance(p, int) and not isinstance(p, bool) and p >= 1 for p in values)
+
+
+def _needs(raw: dict, files: set[str]) -> tuple[Source, ...]:
+    """The 'needs' of a cross-document question: [{"file": ..., "pages": [...], "also_ok_pages": [...]}]."""
+    raw_needs = raw.get("needs", [])
+    if raw_needs and raw["expect"] != "answer":
+        raise ValueError("only an 'answer' question can have needs")
+    if not isinstance(raw_needs, list):
+        raise ValueError('needs must be a list, e.g. [{"file": "b.pdf", "pages": [2]}]')
+    needs = []
+    for need in raw_needs:
+        if not isinstance(need, dict) or not isinstance(need.get("file"), str):
+            raise ValueError('each need must have a file, e.g. {"file": "b.pdf", "pages": [2]}')
+        if need["file"] not in files:
+            raise ValueError(f"need file {need['file']!r} is not in set {raw['set']!r} (has: {', '.join(sorted(files))})")
+        if not need.get("pages") or not _whole_numbers(need["pages"]) or not _whole_numbers(need.get("also_ok_pages", [])):
+            raise ValueError("each need needs pages as whole numbers from 1, e.g. [2]")
+        needs.append(Source(need["file"], tuple(need["pages"]), tuple(need.get("also_ok_pages", ()))))
+    return tuple(needs)
 
 
 def load_golden(path: Path, sets: dict[str, set[str]]) -> list[Question]:

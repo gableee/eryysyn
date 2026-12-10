@@ -7,6 +7,7 @@ export interface LibraryDocument {
   status: DocumentStatus
   created_at: string
   flagged_pages?: number[] | null   // null = not scanned, [] = scanned and nothing flagged: both show nothing
+  readable?: boolean | null         // false = indexed but (almost) no text, a scanned PDF; null = not known
   check?: DocumentCheck             // the background check; absent = a backend from before it
 }
 
