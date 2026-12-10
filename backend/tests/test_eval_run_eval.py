@@ -243,3 +243,11 @@ def test_the_recorder_reads_the_cloud_usage_shape_too(run_eval):
     recorder = run_eval.UsageRecorder(lambda *a, **k: Reply())
     recorder("url")
     assert recorder.last == {"prompt_tokens": 7, "answer_tokens": 4}
+
+
+def test_split_defaults_to_the_setting_and_can_be_turned_either_way(run_eval, monkeypatch):
+    monkeypatch.setattr(settings, "query_split", False)
+    assert run_eval.build_parser().parse_args([]).split is False
+    assert run_eval.build_parser().parse_args(["--split"]).split is True
+    monkeypatch.setattr(settings, "query_split", True)
+    assert run_eval.build_parser().parse_args(["--no-split"]).split is False

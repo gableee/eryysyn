@@ -53,6 +53,19 @@ def search_chunks(workspace_id: uuid.UUID, question: str, k: int = DEFAULT_K) ->
     return [SearchHit(*row) for row in rows]
 
 
+def merge_hits(lists: list[list[SearchHit]], limit: int) -> list[SearchHit]:
+    """Several best-first result lists into one: they take turns (first of each, then second of each, ...), a chunk
+    already taken is skipped. By turns, not by score: by score one topic can take every seat."""
+    merged: list[SearchHit] = []
+    seen = set()
+    for rank in range(max((len(hits) for hits in lists), default=0)):
+        for hits in lists:
+            if rank < len(hits) and hits[rank].chunk_id not in seen and len(merged) < limit:
+                seen.add(hits[rank].chunk_id)
+                merged.append(hits[rank])
+    return merged
+
+
 def search_for_answer(
     workspace_id: uuid.UUID, question: str, k: int = DEFAULT_K,
 ) -> tuple[list[SearchHit], list[SearchHit]]:

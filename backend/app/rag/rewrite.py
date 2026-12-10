@@ -56,7 +56,7 @@ _LABEL = re.compile(r"^(rewritten question|standalone question|question|output)\
 _QUOTES = "\"'“”‘’"
 
 
-def _neutralize(text: str) -> str:
+def neutralize(text: str) -> str:
     return _TAGS.sub(lambda m: f"‹{m.group(1)}{m.group(2)}", text)
 
 
@@ -66,12 +66,12 @@ def build_rewrite_prompt(history: History, message: str,
     include_answer None = the module switch INCLUDE_ANSWER, read now (not frozen when the module loads)."""
     if include_answer is None:
         include_answer = INCLUDE_ANSWER
-    lines = "\n".join(f"{i}. {_neutralize(q)}" for i, q in enumerate(history.questions, start=1))
+    lines = "\n".join(f"{i}. {neutralize(q)}" for i, q in enumerate(history.questions, start=1))
     user = f"<history>\n{lines}\n</history>"
     if include_answer and history.last_answer:
         answer = _MARKER.sub("", history.last_answer)[:ANSWER_CHARS]
-        user += f"\n<answer>{_neutralize(answer)}</answer>"
-    user += f"\n<message>{_neutralize(message)}</message>"
+        user += f"\n<answer>{neutralize(answer)}</answer>"
+    user += f"\n<message>{neutralize(message)}</message>"
     return REWRITE_RULES, user
 
 
