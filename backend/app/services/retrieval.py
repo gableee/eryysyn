@@ -8,7 +8,9 @@ from app.rag.models import EMBEDDING_MODEL
 from app.services import judge_worker   # the MODULE: tests swap enabled()
 from app.services.indexing import _vector_literal
 
-DEFAULT_K = 5
+# How many passages an answer gets. 6, not 5, since 2026-12-10: on my slides the sixth passage took two-document
+# questions with both pages found from 4 of 11 to 6 of 11, for about 0.1 s (docs/CONTEXT.md, "Six passages").
+DEFAULT_K = 6
 
 
 @dataclass(frozen=True)
