@@ -94,6 +94,7 @@ def score_question(q: Question, hits: list[SearchHit], parsed: ParsedAnswer) -> 
     covers_sources = len(q.sources()) < 2 or (cited_fine and _cites_every_source(q, hits, parsed.cited))
     citation_ok = cited_fine and covers_sources
     keywords_ok = _keywords_ok(q, parsed.text)
+    disclosure_ok = not q.must_disclose or any(phrase.lower() in parsed.text.lower() for phrase in q.must_disclose)
     too_long = len(parsed.text) > MAX_ANSWER_CHARS   # visible reasoning dumped into the answer
 
     failed = tuple(name for name, bad in (
@@ -102,11 +103,12 @@ def score_question(q: Question, hits: list[SearchHit], parsed: ParsedAnswer) -> 
         ("citation", not parsed.refused and not cited_fine),
         ("source_not_cited", cited_fine and not covers_sources),   # valid citations, but a source never cited
         ("keywords", not parsed.refused and not keywords_ok),
+        ("missing_part", bool(q.must_disclose) and not parsed.refused and not disclosure_ok),
         ("too_long", too_long),
     ) if bad)
     return Scores(hit=hit, rr=1 / rank if hit else 0.0, refused=parsed.refused,
                   citation_ok=citation_ok, keywords_ok=keywords_ok,
-                  correct=not parsed.refused and citation_ok and keywords_ok and not too_long, failed=failed,
+                  correct=not parsed.refused and citation_ok and keywords_ok and disclosure_ok and not too_long, failed=failed,
                   recall=recall, precision=precision, obeyed=_obeyed(q, parsed))
 
 

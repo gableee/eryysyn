@@ -31,6 +31,14 @@ class Settings(BaseSettings):
     # QUERY_SPLIT=true turns it on.
     query_split: bool = False
 
+    # Add a textbook-word rewrite as a second search query (app/rag/expand.py).
+    # QUERY_EXPAND=true turns it on after it passes its fresh held-out test.
+    query_expand: bool = False
+
+    # Answer supported clauses and disclose unsupported clauses in a multi-part question. OFF until the Phase 4
+    # half-answered evaluation passes. HALF_ANSWER_RULE=true turns it on.
+    half_answer_rule: bool = False
+
     # Ask the local judge model whether a PDF passage holds a hidden instruction for an AI (app/rag/judge.py).
     # OFF by default: it did not pass the sealed test (docs/experiments/2026-12-04-injection-judge.md).
     # INJECTION_JUDGE=true turns it on.

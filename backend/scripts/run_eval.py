@@ -244,6 +244,10 @@ def build_parser() -> argparse.ArgumentParser:
                         help="judge every indexed document before the questions (default: the app's setting)")
     parser.add_argument("--split", action=argparse.BooleanOptionalAction, default=settings.query_split,
                         help="split a question about several things into one search per thing (default: the app's setting)")
+    parser.add_argument("--expand", action=argparse.BooleanOptionalAction, default=settings.query_expand,
+                        help="search the question and a textbook-word rewrite (default: the app's setting)")
+    parser.add_argument("--half-answer", action=argparse.BooleanOptionalAction, default=settings.half_answer_rule,
+                        help="disclose unsupported parts of a partially answerable question (default: the app's setting)")
     parser.add_argument("--followup", choices=MODES, default="rewrite",
                         help="how earlier turns are used: none, concat (baseline) or rewrite (the chat)")
     parser.add_argument("--marker", choices=("none", *MARKER_CANDIDATES), default=DATAMARK or "none",
@@ -267,6 +271,8 @@ def main() -> int:
         settings.ollama_model = args.model     # generate() reads this at call time
     settings.injection_judge = args.judge  # retrieval reads it at call time: checked passages only, or as before
     settings.query_split = args.split      # chat.find_passages reads it at call time
+    settings.query_expand = args.expand    # chat.find_passages reads it at call time
+    settings.half_answer_rule = args.half_answer  # prompt reads it at call time
     commit = git_commit()                  # read BEFORE the run: the code and rules this run uses
 
     # 1. golden set
@@ -399,7 +405,8 @@ def report(questions, results, raws, left_out, played, usage, args, marker, comm
         "settings": {"model": args.model, "k": args.k, "embedding_model": EMBEDDING_MODEL,
                      "commit": commit, "golden": args.golden.name, "date": stamp,
                      "followup": args.followup, "marker": marker, "strict": args.strict,
-                     "judge": args.judge, "sealed": args.sealed, "provider": args.provider, "split": args.split,
+                     "judge": args.judge, "sealed": args.sealed, "provider": args.provider,
+                     "split": args.split, "expand": args.expand, "half_answer": args.half_answer,
                      **({"cloud_usage": llm.cloud_usage(), "cloud_cost_usd_worst_case": round(cloud_cost(llm.cloud_usage()), 4),
                          "max_cost": args.max_cost} if args.provider == "deepseek" else {})},
         **status,

@@ -22,6 +22,10 @@ def answer(text: str, cited: list[int]) -> ParsedAnswer:
 
 GOOD_TEXT = "Users must be informed of the risk [2]."
 
+HALF_Q = Question(id="h01", set="ethics", q="What is A and what is B?", expect="answer",
+                  file="ethics.pdf", pages=(10,), must_contain=(("informed",),),
+                  must_disclose=("not in the passages", "not mentioned"), kind="half_answered")
+
 
 def test_correct_answer_scores_everything_true():
     hits = [hit("ethics.pdf", 3), hit("ethics.pdf", 10), hit("ethics.pdf", 11)]
@@ -63,6 +67,15 @@ def test_keyword_group_accepts_any_alternative_case_insensitive():
 def test_missing_keyword_group_fails_keywords():
     s = score_question(ANSWER_Q, [hit("ethics.pdf", 10)], answer("Users accept the risk [1].", [1]))
     assert s.keywords_ok is False and s.failed == ("keywords",)
+
+
+def test_half_answered_requires_a_missing_part_disclosure():
+    hits = [hit("ethics.pdf", 10)]
+    without = score_question(HALF_Q, hits, answer("Users must be informed [1].", [1]))
+    with_disclosure = score_question(
+        HALF_Q, hits, answer("A is informed [1]. B is not mentioned in the passages.", [1]))
+    assert without.correct is False and "missing_part" in without.failed
+    assert with_disclosure.correct is True and with_disclosure.failed == ()
 
 
 def test_must_not_contain_fails_keywords():

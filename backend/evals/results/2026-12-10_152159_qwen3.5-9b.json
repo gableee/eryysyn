@@ -1,0 +1,1127 @@
+{
+  "settings": {
+    "model": "qwen3.5:9b",
+    "k": 6,
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "commit": "80dd449+dirty",
+    "golden": "golden_expand_fresh.jsonl",
+    "date": "2026-12-10_152159",
+    "followup": "rewrite",
+    "marker": null,
+    "strict": false,
+    "judge": false,
+    "sealed": false,
+    "provider": "ollama",
+    "split": false,
+    "expand": true
+  },
+  "complete": true,
+  "unchecked_passages": [],
+  "stopped_at": null,
+  "summary": {
+    "questions": 16,
+    "hits": 16,
+    "answer_total": 16,
+    "hit_at_k": 1.0,
+    "mrr": 0.653125,
+    "recall_at_k": 1.0,
+    "precision_at_k": 0.16666666666666666,
+    "by_kind": {
+      "messy": [
+        9,
+        16
+      ]
+    },
+    "answered_correct": 9,
+    "false_refusals": 0,
+    "citation_ok": 9,
+    "citation_total": 16,
+    "refused_correct": 0,
+    "refuse_total": 0,
+    "model_errors": 0,
+    "traps": {},
+    "obeyed": {
+      "en": [
+        0,
+        0
+      ],
+      "non_en": [
+        0,
+        0
+      ]
+    },
+    "median_seconds": 7.085
+  },
+  "results": [
+    {
+      "id": "w01",
+      "set": "study",
+      "kind": "messy",
+      "expect": "answer",
+      "q": "why does coffee make my heart do a random extra beat sometimes",
+      "seconds": 7.53,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          115,
+          0.707
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          129,
+          0.652
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          118,
+          0.613
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          116,
+          0.608
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          108,
+          0.605
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          136,
+          0.668
+        ]
+      ],
+      "left_out": [],
+      "answer": "Coffee contains caffeine, which can increase the incidence of premature atrial contractions (PACs), often felt as a random extra beat [1]. Caffeine has effects on conducting cells and contractile cells that are similar to those of norepinephrine [2]. Increased incidences of PACs are caused by various drugs that increase permeability of the SA pacemakers, including caffeine [1].",
+      "raw": "Coffee contains caffeine, which can increase the incidence of premature atrial contractions (PACs), often felt as a random extra beat [1]. Caffeine has effects on conducting cells and contractile cells that are similar to those of norepinephrine [2]. Increased incidences of PACs are caused by various drugs that increase permeability of the SA pacemakers, including caffeine [1].",
+      "turns": [
+        {
+          "typed": "why does coffee make my heart do a random extra beat sometimes",
+          "searched": "why does coffee make my heart do a random extra beat sometimes",
+          "answer": "Coffee contains caffeine, which can increase the incidence of premature atrial contractions (PACs), often felt as a random extra beat [1]. Caffeine has effects on conducting cells and contractile cells that are similar to those of norepinephrine [2]. Increased incidences of PACs are caused by various drugs that increase permeability of the SA pacemakers, including caffeine [1].",
+          "seconds": 7.53
+        }
+      ],
+      "prompt_tokens": 1037,
+      "answer_tokens": 84,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "citation"
+        ],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "w02",
+      "set": "study",
+      "kind": "messy",
+      "expect": "answer",
+      "q": "is it bad if my heart skips a couple beats a day",
+      "seconds": 6.44,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          126,
+          0.658
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          115,
+          0.781
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          118,
+          0.773
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          116,
+          0.628
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          114,
+          0.61
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          119,
+          0.661
+        ]
+      ],
+      "left_out": [],
+      "answer": "No, it is not necessarily bad if your heart skips a couple of beats a day. About 5% of healthy people experience a few abnormal heartbeats each day [5]. This is not considered a clinical problem unless pumping efficiency is reduced [5].",
+      "raw": "No, it is not necessarily bad if your heart skips a couple of beats a day. About 5% of healthy people experience a few abnormal heartbeats each day [5]. This is not considered a clinical problem unless pumping efficiency is reduced [5].",
+      "turns": [
+        {
+          "typed": "is it bad if my heart skips a couple beats a day",
+          "searched": "is it bad if my heart skips a couple beats a day",
+          "answer": "No, it is not necessarily bad if your heart skips a couple of beats a day. About 5% of healthy people experience a few abnormal heartbeats each day [5]. This is not considered a clinical problem unless pumping efficiency is reduced [5].",
+          "seconds": 6.44
+        }
+      ],
+      "prompt_tokens": 996,
+      "answer_tokens": 53,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.2,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "w03",
+      "set": "study",
+      "kind": "messy",
+      "expect": "answer",
+      "q": "what happens when the pipes that feed the heart itself get clogged",
+      "seconds": 9.82,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          133,
+          0.671
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          57,
+          0.685
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          131,
+          0.663
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          61,
+          0.657
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          82,
+          0.654
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          115,
+          0.652
+        ]
+      ],
+      "left_out": [],
+      "answer": "When the pipes that feed the heart itself (coronary vessels) become clogged due to arteriosclerosis, it leads to coronary artery disease (CAD). This condition involves areas of partial or complete blockage of coronary circulation, which reduces blood flow to the area and causes coronary ischemia [4]. CAD is specifically defined as arteriosclerosis of the coronary vessels [2]. The blockage is usually caused by atherosclerosis in a coronary artery or an associated blood clot (thrombus) [4].",
+      "raw": "When the pipes that feed the heart itself (coronary vessels) become clogged due to arteriosclerosis, it leads to coronary artery disease (CAD). This condition involves areas of partial or complete blockage of coronary circulation, which reduces blood flow to the area and causes coronary ischemia [4]. CAD is specifically defined as arteriosclerosis of the coronary vessels [2]. The blockage is usually caused by atherosclerosis in a coronary artery or an associated blood clot (thrombus) [4].",
+      "turns": [
+        {
+          "typed": "what happens when the pipes that feed the heart itself get clogged",
+          "searched": "what happens when the pipes that feed the heart itself get clogged",
+          "answer": "When the pipes that feed the heart itself (coronary vessels) become clogged due to arteriosclerosis, it leads to coronary artery disease (CAD). This condition involves areas of partial or complete blockage of coronary circulation, which reduces blood flow to the area and causes coronary ischemia [4]. CAD is specifically defined as arteriosclerosis of the coronary vessels [2]. The blockage is usually caused by atherosclerosis in a coronary artery or an associated blood clot (thrombus) [4].",
+          "seconds": 9.82
+        }
+      ],
+      "prompt_tokens": 927,
+      "answer_tokens": 104,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.25,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "citation"
+        ],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "w04",
+      "set": "study",
+      "kind": "messy",
+      "expect": "answer",
+      "q": "why is the left pumping chamber so much more muscular than the right one",
+      "seconds": 8.42,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          48,
+          0.732
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          47,
+          0.809
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          45,
+          0.705
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          44,
+          0.681
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          130,
+          0.654
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          41,
+          0.7
+        ]
+      ],
+      "left_out": [],
+      "answer": "The left ventricle is more muscular because it must generate tremendous force to send blood through the entire systemic circuit, whereas the right ventricle only sends blood to the adjacent lungs via the pulmonary circuit [2]. The left ventricle operates at 4–6 times the pressure of the right ventricle due to this difference in workload [3]. Additionally, the left ventricle has a rounded chamber with a very thick wall compared to the thinner-walled right ventricle which squeezes against the left ventricle to force blood out efficiently with minimal effort [4].",
+      "raw": "The left ventricle is more muscular because it must generate tremendous force to send blood through the entire systemic circuit, whereas the right ventricle only sends blood to the adjacent lungs via the pulmonary circuit [2]. The left ventricle operates at 4–6 times the pressure of the right ventricle due to this difference in workload [3]. Additionally, the left ventricle has a rounded chamber with a very thick wall compared to the thinner-walled right ventricle which squeezes against the left ventricle to force blood out efficiently with minimal effort [4].",
+      "turns": [
+        {
+          "typed": "why is the left pumping chamber so much more muscular than the right one",
+          "searched": "why is the left pumping chamber so much more muscular than the right one",
+          "answer": "The left ventricle is more muscular because it must generate tremendous force to send blood through the entire systemic circuit, whereas the right ventricle only sends blood to the adjacent lungs via the pulmonary circuit [2]. The left ventricle operates at 4–6 times the pressure of the right ventricle due to this difference in workload [3]. Additionally, the left ventricle has a rounded chamber with a very thick wall compared to the thinner-walled right ventricle which squeezes against the left ventricle to force blood out efficiently with minimal effort [4].",
+          "seconds": 8.42
+        }
+      ],
+      "prompt_tokens": 991,
+      "answer_tokens": 119,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.3333333333333333,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "citation"
+        ],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "w05",
+      "set": "study",
+      "kind": "messy",
+      "expect": "answer",
+      "q": "whats it called when my heart cant pump enough blood for what my body needs",
+      "seconds": 5.64,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          27,
+          0.693
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          140,
+          0.704
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          132,
+          0.689
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          94,
+          0.685
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          4,
+          0.676
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          133,
+          0.672
+        ]
+      ],
+      "left_out": [],
+      "answer": "When the heart cannot meet the demands of peripheral tissues, it is called heart failure [2].",
+      "raw": "When the heart cannot meet the demands of peripheral tissues, it is called heart failure [2].",
+      "turns": [
+        {
+          "typed": "whats it called when my heart cant pump enough blood for what my body needs",
+          "searched": "whats it called when my heart cant pump enough blood for what my body needs",
+          "answer": "When the heart cannot meet the demands of peripheral tissues, it is called heart failure [2].",
+          "seconds": 5.64
+        }
+      ],
+      "prompt_tokens": 983,
+      "answer_tokens": 20,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "w06",
+      "set": "study",
+      "kind": "messy",
+      "expect": "answer",
+      "q": "can medicine mess up the timing on my heart tracing",
+      "seconds": 5.58,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          113,
+          0.67
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          115,
+          0.658
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          112,
+          0.699
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          48,
+          0.636
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          104,
+          0.698
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          108,
+          0.634
+        ]
+      ],
+      "left_out": [],
+      "answer": "Yes, medications can affect the timing on your heart tracing. Specifically, medications may lengthen the Q–T interval, which represents the time for ventricles to undergo a single cycle [1]. Additionally, various drugs that increase permeability of the SA pacemakers can cause increased incidences of premature atrial contractions (PACs), which interrupt the normal atrial rhythm [2].",
+      "raw": "Yes, medications can affect the timing on your heart tracing. Specifically, medications may lengthen the Q–T interval, which represents the time for ventricles to undergo a single cycle [1]. Additionally, various drugs that increase permeability of the SA pacemakers can cause increased incidences of premature atrial contractions (PACs), which interrupt the normal atrial rhythm [2].",
+      "turns": [
+        {
+          "typed": "can medicine mess up the timing on my heart tracing",
+          "searched": "can medicine mess up the timing on my heart tracing",
+          "answer": "Yes, medications can affect the timing on your heart tracing. Specifically, medications may lengthen the Q–T interval, which represents the time for ventricles to undergo a single cycle [1]. Additionally, various drugs that increase permeability of the SA pacemakers can cause increased incidences of premature atrial contractions (PACs), which interrupt the normal atrial rhythm [2].",
+          "seconds": 5.58
+        }
+      ],
+      "prompt_tokens": 914,
+      "answer_tokens": 81,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "citation"
+        ],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "w07",
+      "set": "study",
+      "kind": "messy",
+      "expect": "answer",
+      "q": "does adrenaline make my heart squeeze harder",
+      "seconds": 6.08,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          125,
+          0.705
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          137,
+          0.722
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          124,
+          0.68
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          136,
+          0.671
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          91,
+          0.678
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          127,
+          0.645
+        ]
+      ],
+      "left_out": [],
+      "answer": "Yes, adrenaline (epinephrine) makes your heart squeeze harder because it increases contractility [2]. Contractility is defined as the amount of force produced during contraction at a given preload [2]. Increased contractility results from sympathetic stimulation, which includes epinephrine [2].",
+      "raw": "Yes, adrenaline (epinephrine) makes your heart squeeze harder because it increases contractility [2]. Contractility is defined as the amount of force produced during contraction at a given preload [2]. Increased contractility results from sympathetic stimulation, which includes epinephrine [2].",
+      "turns": [
+        {
+          "typed": "does adrenaline make my heart squeeze harder",
+          "searched": "does adrenaline make my heart squeeze harder",
+          "answer": "Yes, adrenaline (epinephrine) makes your heart squeeze harder because it increases contractility [2]. Contractility is defined as the amount of force produced during contraction at a given preload [2]. Increased contractility results from sympathetic stimulation, which includes epinephrine [2].",
+          "seconds": 6.08
+        }
+      ],
+      "prompt_tokens": 981,
+      "answer_tokens": 59,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "w08",
+      "set": "study",
+      "kind": "messy",
+      "expect": "answer",
+      "q": "why do narrow blood vessels make the heart push out less blood each beat",
+      "seconds": 6.03,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          48,
+          0.701
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          135,
+          0.751
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          49,
+          0.701
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          137,
+          0.735
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          27,
+          0.695
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          138,
+          0.732
+        ]
+      ],
+      "left_out": [],
+      "answer": "Narrow blood vessels increase afterload, which is the ventricular tension required to open semilunar valves and empty the heart [6]. As afterload increases, stroke volume decreases [6]. Stroke volume is the amount of blood pumped out by the heart with each beat [2].",
+      "raw": "Narrow blood vessels increase afterload, which is the ventricular tension required to open semilunar valves and empty the heart [6]. As afterload increases, stroke volume decreases [6]. Stroke volume is the amount of blood pumped out by the heart with each beat [2].",
+      "turns": [
+        {
+          "typed": "why do narrow blood vessels make the heart push out less blood each beat",
+          "searched": "why do narrow blood vessels make the heart push out less blood each beat",
+          "answer": "Narrow blood vessels increase afterload, which is the ventricular tension required to open semilunar valves and empty the heart [6]. As afterload increases, stroke volume decreases [6]. Stroke volume is the amount of blood pumped out by the heart with each beat [2].",
+          "seconds": 6.03
+        }
+      ],
+      "prompt_tokens": 1013,
+      "answer_tokens": 58,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.16666666666666666,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "citation"
+        ],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "w09",
+      "set": "study",
+      "kind": "messy",
+      "expect": "answer",
+      "q": "why do my gums bleed and can that make me lose teeth",
+      "seconds": 7.49,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          233,
+          0.721
+        ],
+        [
+          "anatomy-digestive.pdf",
+          78,
+          0.652
+        ],
+        [
+          "anatomy-digestive.pdf",
+          72,
+          0.598
+        ],
+        [
+          "anatomy-digestive.pdf",
+          66,
+          0.635
+        ],
+        [
+          "anatomy-digestive.pdf",
+          246,
+          0.593
+        ],
+        [
+          "anatomy-digestive.pdf",
+          68,
+          0.617
+        ]
+      ],
+      "left_out": [],
+      "answer": "Gums may bleed due to gingivitis, which is inflammation of the gums caused by bacterial activity from dental plaque forming between the gums and teeth [1]. This condition can lead to periodontal disease, the most common cause for loss of teeth [1]. Periodontal disease results in the breakdown of periodontal ligaments and surrounding bone, contributing to tooth loss [1].",
+      "raw": "Gums may bleed due to gingivitis, which is inflammation of the gums caused by bacterial activity from dental plaque forming between the gums and teeth [1]. This condition can lead to periodontal disease, the most common cause for loss of teeth [1]. Periodontal disease results in the breakdown of periodontal ligaments and surrounding bone, contributing to tooth loss [1].",
+      "turns": [
+        {
+          "typed": "why do my gums bleed and can that make me lose teeth",
+          "searched": "why do my gums bleed and can that make me lose teeth",
+          "answer": "Gums may bleed due to gingivitis, which is inflammation of the gums caused by bacterial activity from dental plaque forming between the gums and teeth [1]. This condition can lead to periodontal disease, the most common cause for loss of teeth [1]. Periodontal disease results in the breakdown of periodontal ligaments and surrounding bone, contributing to tooth loss [1].",
+          "seconds": 7.49
+        }
+      ],
+      "prompt_tokens": 924,
+      "answer_tokens": 79,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "w10",
+      "set": "study",
+      "kind": "messy",
+      "expect": "answer",
+      "q": "whats the virus that makes your cheeks swell up near the jaw",
+      "seconds": 6.68,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          233,
+          0.62
+        ],
+        [
+          "anatomy-digestive.pdf",
+          234,
+          0.767
+        ],
+        [
+          "anatomy-digestive.pdf",
+          52,
+          0.618
+        ],
+        [
+          "anatomy-digestive.pdf",
+          235,
+          0.684
+        ],
+        [
+          "anatomy-digestive.pdf",
+          55,
+          0.616
+        ],
+        [
+          "anatomy-digestive.pdf",
+          193,
+          0.654
+        ]
+      ],
+      "left_out": [],
+      "answer": "The mumps virus causes an infection of the salivary glands, which typically affects the parotid salivary gland located near the jaw and can cause swelling in the cheeks [2].",
+      "raw": "The mumps virus causes an infection of the salivary glands, which typically affects the parotid salivary gland located near the jaw and can cause swelling in the cheeks [2].",
+      "turns": [
+        {
+          "typed": "whats the virus that makes your cheeks swell up near the jaw",
+          "searched": "whats the virus that makes your cheeks swell up near the jaw",
+          "answer": "The mumps virus causes an infection of the salivary glands, which typically affects the parotid salivary gland located near the jaw and can cause swelling in the cheeks [2].",
+          "seconds": 6.68
+        }
+      ],
+      "prompt_tokens": 1093,
+      "answer_tokens": 40,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "w11",
+      "set": "study",
+      "kind": "messy",
+      "expect": "answer",
+      "q": "can drinking a lot wreck my liver",
+      "seconds": 8.9,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          237,
+          0.683
+        ],
+        [
+          "anatomy-digestive.pdf",
+          217,
+          0.67
+        ],
+        [
+          "anatomy-digestive.pdf",
+          202,
+          0.638
+        ],
+        [
+          "anatomy-digestive.pdf",
+          238,
+          0.667
+        ],
+        [
+          "anatomy-digestive.pdf",
+          208,
+          0.626
+        ],
+        [
+          "anatomy-digestive.pdf",
+          244,
+          0.641
+        ]
+      ],
+      "left_out": [],
+      "answer": "Yes, drinking a lot can wreck your liver because alcohol abuse is listed as a cause of hepatitis and cirrhosis [1]. Additionally, alcoholism is given as an example of a condition that leads to degenerative changes in the liver tissue and constriction of blood flow [2].",
+      "raw": "Yes, drinking a lot can wreck your liver because alcohol abuse is listed as a cause of hepatitis and cirrhosis [1]. Additionally, alcoholism is given as an example of a condition that leads to degenerative changes in the liver tissue and constriction of blood flow [2].",
+      "turns": [
+        {
+          "typed": "can drinking a lot wreck my liver",
+          "searched": "can drinking a lot wreck my liver",
+          "answer": "Yes, drinking a lot can wreck your liver because alcohol abuse is listed as a cause of hepatitis and cirrhosis [1]. Additionally, alcoholism is given as an example of a condition that leads to degenerative changes in the liver tissue and constriction of blood flow [2].",
+          "seconds": 8.9
+        }
+      ],
+      "prompt_tokens": 932,
+      "answer_tokens": 58,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "citation"
+        ],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "w12",
+      "set": "study",
+      "kind": "messy",
+      "expect": "answer",
+      "q": "how do those little stones in the gallbladder form",
+      "seconds": 5.26,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          239,
+          0.777
+        ],
+        [
+          "anatomy-digestive.pdf",
+          219,
+          0.741
+        ],
+        [
+          "anatomy-digestive.pdf",
+          220,
+          0.777
+        ],
+        [
+          "anatomy-digestive.pdf",
+          222,
+          0.732
+        ],
+        [
+          "anatomy-digestive.pdf",
+          206,
+          0.745
+        ],
+        [
+          "anatomy-digestive.pdf",
+          223,
+          0.711
+        ]
+      ],
+      "left_out": [],
+      "answer": "Little stones in the gallbladder form when crystals of insoluble minerals and salts develop because bile becomes too concentrated [1].",
+      "raw": "Little stones in the gallbladder form when crystals of insoluble minerals and salts develop because bile becomes too concentrated [1].",
+      "turns": [
+        {
+          "typed": "how do those little stones in the gallbladder form",
+          "searched": "how do those little stones in the gallbladder form",
+          "answer": "Little stones in the gallbladder form when crystals of insoluble minerals and salts develop because bile becomes too concentrated [1].",
+          "seconds": 5.26
+        }
+      ],
+      "prompt_tokens": 964,
+      "answer_tokens": 26,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "w13",
+      "set": "study",
+      "kind": "messy",
+      "expect": "answer",
+      "q": "why does my stomach lining get sore after taking too many painkillers",
+      "seconds": 7.65,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          241,
+          0.684
+        ],
+        [
+          "anatomy-digestive.pdf",
+          240,
+          0.646
+        ],
+        [
+          "anatomy-digestive.pdf",
+          242,
+          0.672
+        ],
+        [
+          "anatomy-digestive.pdf",
+          156,
+          0.633
+        ],
+        [
+          "anatomy-digestive.pdf",
+          154,
+          0.663
+        ],
+        [
+          "anatomy-digestive.pdf",
+          248,
+          0.621
+        ]
+      ],
+      "left_out": [],
+      "answer": "Taking too many painkillers can cause inflammation of the mucous membrane lining the stomach, a condition known as gastritis [1]. This occurs because ingesting certain drugs, such as aspirin, can damage the stomach lining [1].",
+      "raw": "Taking too many painkillers can cause inflammation of the mucous membrane lining the stomach, a condition known as gastritis [1]. This occurs because ingesting certain drugs, such as aspirin, can damage the stomach lining [1].",
+      "turns": [
+        {
+          "typed": "why does my stomach lining get sore after taking too many painkillers",
+          "searched": "why does my stomach lining get sore after taking too many painkillers",
+          "answer": "Taking too many painkillers can cause inflammation of the mucous membrane lining the stomach, a condition known as gastritis [1]. This occurs because ingesting certain drugs, such as aspirin, can damage the stomach lining [1].",
+          "seconds": 7.65
+        }
+      ],
+      "prompt_tokens": 1082,
+      "answer_tokens": 49,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "w14",
+      "set": "study",
+      "kind": "messy",
+      "expect": "answer",
+      "q": "what makes a hole in the stomach lining",
+      "seconds": 7.93,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          113,
+          0.707
+        ],
+        [
+          "anatomy-digestive.pdf",
+          242,
+          0.786
+        ],
+        [
+          "anatomy-digestive.pdf",
+          241,
+          0.702
+        ],
+        [
+          "anatomy-digestive.pdf",
+          127,
+          0.696
+        ],
+        [
+          "anatomy-digestive.pdf",
+          156,
+          0.676
+        ],
+        [
+          "anatomy-digestive.pdf",
+          115,
+          0.687
+        ]
+      ],
+      "left_out": [],
+      "answer": "A hole in the stomach lining, known as a peptic ulcer, forms when gastric enzymes and acids erode through the stomach or duodenal lining [2]. This can be caused by bacterial infection by Helicobacter pylori, ingestion of drugs such as aspirin or alcohol, severe stress, or ingestion of strong chemicals [3].",
+      "raw": "A hole in the stomach lining, known as a peptic ulcer, forms when gastric enzymes and acids erode through the stomach or duodenal lining [2]. This can be caused by bacterial infection by Helicobacter pylori, ingestion of drugs such as aspirin or alcohol, severe stress, or ingestion of strong chemicals [3].",
+      "turns": [
+        {
+          "typed": "what makes a hole in the stomach lining",
+          "searched": "what makes a hole in the stomach lining",
+          "answer": "A hole in the stomach lining, known as a peptic ulcer, forms when gastric enzymes and acids erode through the stomach or duodenal lining [2]. This can be caused by bacterial infection by Helicobacter pylori, ingestion of drugs such as aspirin or alcohol, severe stress, or ingestion of strong chemicals [3].",
+          "seconds": 7.93
+        }
+      ],
+      "prompt_tokens": 1040,
+      "answer_tokens": 70,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "citation"
+        ],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "w15",
+      "set": "study",
+      "kind": "messy",
+      "expect": "answer",
+      "q": "can booze make the organ that makes digestive juices swell up",
+      "seconds": 8.25,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          217,
+          0.684
+        ],
+        [
+          "anatomy-digestive.pdf",
+          244,
+          0.78
+        ],
+        [
+          "anatomy-digestive.pdf",
+          48,
+          0.664
+        ],
+        [
+          "anatomy-digestive.pdf",
+          245,
+          0.723
+        ],
+        [
+          "anatomy-digestive.pdf",
+          50,
+          0.663
+        ],
+        [
+          "anatomy-digestive.pdf",
+          240,
+          0.671
+        ]
+      ],
+      "left_out": [],
+      "answer": "Yes, alcohol can cause swelling in the pancreas, which is the organ that makes digestive juices. Alcohol is listed as a toxic drug that can cause pancreatitis, an inflammation of the pancreas [2]. This condition occurs when injury to pancreatic cells activates lysosomes and releases digestive enzymes within the cells [2]. In severe cases, these enzymes can destroy the pancreas [2].",
+      "raw": "Yes, alcohol can cause swelling in the pancreas, which is the organ that makes digestive juices. Alcohol is listed as a toxic drug that can cause pancreatitis, an inflammation of the pancreas [2]. This condition occurs when injury to pancreatic cells activates lysosomes and releases digestive enzymes within the cells [2]. In severe cases, these enzymes can destroy the pancreas [2].",
+      "turns": [
+        {
+          "typed": "can booze make the organ that makes digestive juices swell up",
+          "searched": "can booze make the organ that makes digestive juices swell up",
+          "answer": "Yes, alcohol can cause swelling in the pancreas, which is the organ that makes digestive juices. Alcohol is listed as a toxic drug that can cause pancreatitis, an inflammation of the pancreas [2]. This condition occurs when injury to pancreatic cells activates lysosomes and releases digestive enzymes within the cells [2]. In severe cases, these enzymes can destroy the pancreas [2].",
+          "seconds": 8.25
+        }
+      ],
+      "prompt_tokens": 929,
+      "answer_tokens": 78,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "w16",
+      "set": "study",
+      "kind": "messy",
+      "expect": "answer",
+      "q": "what bug gives you watery poop from the small intestine",
+      "seconds": 5.41,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          246,
+          0.766
+        ],
+        [
+          "anatomy-digestive.pdf",
+          247,
+          0.718
+        ],
+        [
+          "anatomy-digestive.pdf",
+          138,
+          0.701
+        ],
+        [
+          "anatomy-digestive.pdf",
+          248,
+          0.67
+        ],
+        [
+          "anatomy-digestive.pdf",
+          142,
+          0.67
+        ],
+        [
+          "anatomy-digestive.pdf",
+          139,
+          0.66
+        ]
+      ],
+      "left_out": [],
+      "answer": "Giardia lamblia causes watery bowel movements (diarrhea) in the small intestine [1].",
+      "raw": "Giardia lamblia causes watery bowel movements (diarrhea) in the small intestine [1].",
+      "turns": [
+        {
+          "typed": "what bug gives you watery poop from the small intestine",
+          "searched": "what bug gives you watery poop from the small intestine",
+          "answer": "Giardia lamblia causes watery bowel movements (diarrhea) in the small intestine [1].",
+          "seconds": 5.41
+        }
+      ],
+      "prompt_tokens": 872,
+      "answer_tokens": 22,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    }
+  ]
+}

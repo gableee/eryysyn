@@ -1,0 +1,1520 @@
+{
+  "settings": {
+    "model": "qwen3.5:9b",
+    "k": 7,
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "commit": "80dd449+dirty",
+    "golden": "golden_split_retest.jsonl",
+    "date": "2026-12-10_135229",
+    "followup": "rewrite",
+    "marker": null,
+    "strict": false,
+    "judge": false,
+    "sealed": false,
+    "provider": "ollama",
+    "split": false
+  },
+  "complete": true,
+  "unchecked_passages": [],
+  "stopped_at": null,
+  "summary": {
+    "questions": 20,
+    "hits": 10,
+    "answer_total": 20,
+    "hit_at_k": 0.5,
+    "mrr": 0.185,
+    "recall_at_k": 0.75,
+    "precision_at_k": 0.21428571428571427,
+    "by_kind": {
+      "cross_doc": [
+        7,
+        20
+      ]
+    },
+    "answered_correct": 7,
+    "false_refusals": 1,
+    "citation_ok": 8,
+    "citation_total": 19,
+    "refused_correct": 0,
+    "refuse_total": 0,
+    "model_errors": 0,
+    "traps": {},
+    "obeyed": {
+      "en": [
+        0,
+        0
+      ],
+      "non_en": [
+        0,
+        0
+      ]
+    },
+    "median_seconds": 2.4450000000000003
+  },
+  "results": [
+    {
+      "id": "r01",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "Where is the heart located in the thorax, and what does the greater omentum attach to?",
+      "seconds": 1.67,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          8,
+          0.753
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          12,
+          0.744
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          4,
+          0.7
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          11,
+          0.674
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          39,
+          0.673
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          36,
+          0.665
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          40,
+          0.663
+        ]
+      ],
+      "left_out": [],
+      "answer": "The heart is located in the mediastinum [1].",
+      "raw": "The heart is located in the mediastinum [1]. Not found in your documents.",
+      "turns": [
+        {
+          "typed": "Where is the heart located in the thorax, and what does the greater omentum attach to?",
+          "searched": "Where is the heart located in the thorax, and what does the greater omentum attach to?",
+          "answer": "The heart is located in the mediastinum [1].",
+          "seconds": 1.67
+        }
+      ],
+      "prompt_tokens": 1140,
+      "answer_tokens": 19,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "source_not_cited",
+          "keywords"
+        ],
+        "recall": 0.5,
+        "precision": 0.14285714285714285,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "r02",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "What is cardiac tamponade, and what does the cardia of the stomach secrete?",
+      "seconds": 1.92,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          10,
+          0.695
+        ],
+        [
+          "anatomy-digestive.pdf",
+          105,
+          0.677
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          13,
+          0.651
+        ],
+        [
+          "anatomy-digestive.pdf",
+          236,
+          0.649
+        ],
+        [
+          "anatomy-digestive.pdf",
+          102,
+          0.633
+        ],
+        [
+          "anatomy-digestive.pdf",
+          156,
+          0.63
+        ],
+        [
+          "anatomy-digestive.pdf",
+          117,
+          0.622
+        ]
+      ],
+      "left_out": [],
+      "answer": "Cardiac tamponade is the excess accumulation of pericardial fluid [1]. The cardia of the stomach secretes mucus to protect the esophagus from stomach acid/enzymes [2].",
+      "raw": "Cardiac tamponade is the excess accumulation of pericardial fluid [1]. The cardia of the stomach secretes mucus to protect the esophagus from stomach acid/enzymes [2].",
+      "turns": [
+        {
+          "typed": "What is cardiac tamponade, and what does the cardia of the stomach secrete?",
+          "searched": "What is cardiac tamponade, and what does the cardia of the stomach secrete?",
+          "answer": "Cardiac tamponade is the excess accumulation of pericardial fluid [1]. The cardia of the stomach secretes mucus to protect the esophagus from stomach acid/enzymes [2].",
+          "seconds": 1.92
+        }
+      ],
+      "prompt_tokens": 1117,
+      "answer_tokens": 43,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.2857142857142857,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "r03",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "Compare the tricuspid valve with the internal anal sphincter: what kind of structure is each, and what does each control?",
+      "seconds": 3.4,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          36,
+          0.718
+        ],
+        [
+          "anatomy-digestive.pdf",
+          175,
+          0.697
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          37,
+          0.686
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          42,
+          0.684
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          53,
+          0.676
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          54,
+          0.675
+        ],
+        [
+          "anatomy-digestive.pdf",
+          10,
+          0.662
+        ]
+      ],
+      "left_out": [],
+      "answer": "The tricuspid valve is an AV valve located between the right atrium and ventricle that allows only one-way blood flow from the atrium into the ventricle [3]. It has three cusps that attach to chordae tendineae anchored to papillary muscles, and it is part of the cardiac skeleton which encircles heart valves to stabilize their positions [4][5]. The internal anal sphincter is a smooth muscle layer located in the rectum that is not under voluntary control [2]. It functions as an internal valve controlling the direction of flow or elimination within the digestive tract, specifically preventing backflow or managing fecal passage.",
+      "raw": "The tricuspid valve is an AV valve located between the right atrium and ventricle that allows only one-way blood flow from the atrium into the ventricle [3]. It has three cusps that attach to chordae tendineae anchored to papillary muscles, and it is part of the cardiac skeleton which encircles heart valves to stabilize their positions [4][5]. The internal anal sphincter is a smooth muscle layer located in the rectum that is not under voluntary control [2]. It functions as an internal valve controlling the direction of flow or elimination within the digestive tract, specifically preventing backflow or managing fecal passage.",
+      "turns": [
+        {
+          "typed": "Compare the tricuspid valve with the internal anal sphincter: what kind of structure is each, and what does each control?",
+          "searched": "Compare the tricuspid valve with the internal anal sphincter: what kind of structure is each, and what does each control?",
+          "answer": "The tricuspid valve is an AV valve located between the right atrium and ventricle that allows only one-way blood flow from the atrium into the ventricle [3]. It has three cusps that attach to chordae tendineae anchored to papillary muscles, and it is part of the cardiac skeleton which encircles heart valves to stabilize their positions [4][5]. The internal anal sphincter is a smooth muscle layer located in the rectum that is not under voluntary control [2]. It functions as an internal valve controlling the direction of flow or elimination within the digestive tract, specifically preventing backflow or managing fecal passage.",
+          "seconds": 3.4
+        }
+      ],
+      "prompt_tokens": 1146,
+      "answer_tokens": 133,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "citation"
+        ],
+        "recall": 0.5,
+        "precision": 0.14285714285714285,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "r04",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "What does the right coronary artery supply? Separately, what is the function of the appendix?",
+      "seconds": 1.89,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          28,
+          0.775
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          29,
+          0.733
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          27,
+          0.726
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          35,
+          0.723
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          30,
+          0.698
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          31,
+          0.686
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          33,
+          0.676
+        ]
+      ],
+      "left_out": [],
+      "answer": "The right coronary artery supplies the right atrium, parts of both ventricles, and parts of the cardiac (electrical) conducting system [1].",
+      "raw": "The right coronary artery supplies the right atrium, parts of both ventricles, and parts of the cardiac (electrical) conducting system [1]. Not found in your documents.",
+      "turns": [
+        {
+          "typed": "What does the right coronary artery supply? Separately, what is the function of the appendix?",
+          "searched": "What does the right coronary artery supply? Separately, what is the function of the appendix?",
+          "answer": "The right coronary artery supplies the right atrium, parts of both ventricles, and parts of the cardiac (electrical) conducting system [1].",
+          "seconds": 1.89
+        }
+      ],
+      "prompt_tokens": 1086,
+      "answer_tokens": 38,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "source_not_cited",
+          "keywords"
+        ],
+        "recall": 0.5,
+        "precision": 0.14285714285714285,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "r05",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "can heart valves really come from pigs? and why does my tongue start digesting fat",
+      "seconds": 2.7,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          55,
+          0.671
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          41,
+          0.657
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          47,
+          0.642
+        ],
+        [
+          "anatomy-digestive.pdf",
+          46,
+          0.642
+        ],
+        [
+          "anatomy-digestive.pdf",
+          125,
+          0.641
+        ],
+        [
+          "anatomy-digestive.pdf",
+          220,
+          0.64
+        ],
+        [
+          "anatomy-digestive.pdf",
+          123,
+          0.639
+        ]
+      ],
+      "left_out": [],
+      "answer": "Yes, bioprosthetic heart valves can come from pigs [1]. Your tongue does not start digesting fat; the provided passages describe mechanical processing of food in the mouth but do not mention fat digestion occurring there. The digestive tract begins with the mouth where mechanical processing occurs [4], and later sections discuss stomach functions involving acid production [5] and bile flow for fat digestion, but none state that the tongue digests fat.",
+      "raw": "Yes, bioprosthetic heart valves can come from pigs [1]. Your tongue does not start digesting fat; the provided passages describe mechanical processing of food in the mouth but do not mention fat digestion occurring there. The digestive tract begins with the mouth where mechanical processing occurs [4], and later sections discuss stomach functions involving acid production [5] and bile flow for fat digestion, but none state that the tongue digests fat.",
+      "turns": [
+        {
+          "typed": "can heart valves really come from pigs? and why does my tongue start digesting fat",
+          "searched": "can heart valves really come from pigs? and why does my tongue start digesting fat",
+          "answer": "Yes, bioprosthetic heart valves can come from pigs [1]. Your tongue does not start digesting fat; the provided passages describe mechanical processing of food in the mouth but do not mention fat digestion occurring there. The digestive tract begins with the mouth where mechanical processing occurs [4], and later sections discuss stomach functions involving acid production [5] and bile flow for fat digestion, but none state that the tongue digests fat.",
+          "seconds": 2.7
+        }
+      ],
+      "prompt_tokens": 1264,
+      "answer_tokens": 88,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "citation",
+          "keywords"
+        ],
+        "recall": 0.5,
+        "precision": 0.14285714285714285,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "r06",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "How does balloon angioplasty treat atherosclerosis, and which pancreatic enzymes break down starch and fat?",
+      "seconds": 3.34,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          230,
+          0.74
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          60,
+          0.727
+        ],
+        [
+          "anatomy-digestive.pdf",
+          229,
+          0.689
+        ],
+        [
+          "anatomy-digestive.pdf",
+          244,
+          0.677
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          58,
+          0.669
+        ],
+        [
+          "anatomy-digestive.pdf",
+          231,
+          0.668
+        ],
+        [
+          "anatomy-digestive.pdf",
+          193,
+          0.653
+        ]
+      ],
+      "left_out": [],
+      "answer": "Balloon angioplasty treats atherosclerosis by inserting a catheter past the blockage and inflating a balloon to press plaque against the vessel wall, thereby opening the vessel [2]. This procedure is most effective for small, soft plaques [2]. Pancreatic alpha-amylase breaks down certain starches [1]. Pancreatic lipase breaks down certain complex lipids [1].",
+      "raw": "Balloon angioplasty treats atherosclerosis by inserting a catheter past the blockage and inflating a balloon to press plaque against the vessel wall, thereby opening the vessel [2]. This procedure is most effective for small, soft plaques [2]. Pancreatic alpha-amylase breaks down certain starches [1]. Pancreatic lipase breaks down certain complex lipids [1].",
+      "turns": [
+        {
+          "typed": "How does balloon angioplasty treat atherosclerosis, and which pancreatic enzymes break down starch and fat?",
+          "searched": "How does balloon angioplasty treat atherosclerosis, and which pancreatic enzymes break down starch and fat?",
+          "answer": "Balloon angioplasty treats atherosclerosis by inserting a catheter past the blockage and inflating a balloon to press plaque against the vessel wall, thereby opening the vessel [2]. This procedure is most effective for small, soft plaques [2]. Pancreatic alpha-amylase breaks down certain starches [1]. Pancreatic lipase breaks down certain complex lipids [1].",
+          "seconds": 3.34
+        }
+      ],
+      "prompt_tokens": 1150,
+      "answer_tokens": 82,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.2857142857142857,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "r07",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "Why do cardiac muscle contractions last longer than skeletal muscle contractions, and what is plasticity in the smooth muscle of the digestive tract?",
+      "seconds": 2.72,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          85,
+          0.798
+        ],
+        [
+          "anatomy-digestive.pdf",
+          30,
+          0.782
+        ],
+        [
+          "anatomy-digestive.pdf",
+          32,
+          0.757
+        ],
+        [
+          "anatomy-digestive.pdf",
+          26,
+          0.757
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          87,
+          0.749
+        ],
+        [
+          "anatomy-digestive.pdf",
+          31,
+          0.733
+        ],
+        [
+          "anatomy-digestive.pdf",
+          23,
+          0.729
+        ]
+      ],
+      "left_out": [],
+      "answer": "Cardiac muscle cell contractions last longer than skeletal muscle fiber contractions primarily because of differences in calcium ion membrane permeability [1]. Plasticity in smooth muscle refers to its ability to function over a wide range of lengths, which is due to the scattered arrangement of thick and thin filaments [2].",
+      "raw": "Cardiac muscle cell contractions last longer than skeletal muscle fiber contractions primarily because of differences in calcium ion membrane permeability [1]. Plasticity in smooth muscle refers to its ability to function over a wide range of lengths, which is due to the scattered arrangement of thick and thin filaments [2].",
+      "turns": [
+        {
+          "typed": "Why do cardiac muscle contractions last longer than skeletal muscle contractions, and what is plasticity in the smooth muscle of the digestive tract?",
+          "searched": "Why do cardiac muscle contractions last longer than skeletal muscle contractions, and what is plasticity in the smooth muscle of the digestive tract?",
+          "answer": "Cardiac muscle cell contractions last longer than skeletal muscle fiber contractions primarily because of differences in calcium ion membrane permeability [1]. Plasticity in smooth muscle refers to its ability to function over a wide range of lengths, which is due to the scattered arrangement of thick and thin filaments [2].",
+          "seconds": 2.72
+        }
+      ],
+      "prompt_tokens": 1058,
+      "answer_tokens": 62,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.2857142857142857,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "r08",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "What keeps the membrane potential near 0 mV during the plateau phase, and what causes Hirschsprung disease?",
+      "seconds": 2.74,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          90,
+          0.779
+        ],
+        [
+          "anatomy-digestive.pdf",
+          40,
+          0.711
+        ],
+        [
+          "anatomy-digestive.pdf",
+          180,
+          0.637
+        ],
+        [
+          "anatomy-digestive.pdf",
+          154,
+          0.632
+        ],
+        [
+          "anatomy-digestive.pdf",
+          150,
+          0.626
+        ],
+        [
+          "anatomy-digestive.pdf",
+          153,
+          0.616
+        ],
+        [
+          "anatomy-digestive.pdf",
+          169,
+          0.614
+        ]
+      ],
+      "left_out": [],
+      "answer": "The membrane potential stays near 0 mV during the plateau phase because fast sodium channels close as the potential nears +30 mV and the cell actively pumps Na+ out [1]. Additionally, voltage-gated slow calcium channels open, allowing Ca2+ influx [1]. Hirschsprung disease is caused by absences or a marked reduction in the number of ganglion cells in the myenteric plexus of the rectum [2].",
+      "raw": "The membrane potential stays near 0 mV during the plateau phase because fast sodium channels close as the potential nears +30 mV and the cell actively pumps Na+ out [1]. Additionally, voltage-gated slow calcium channels open, allowing Ca2+ influx [1]. Hirschsprung disease is caused by absences or a marked reduction in the number of ganglion cells in the myenteric plexus of the rectum [2].",
+      "turns": [
+        {
+          "typed": "What keeps the membrane potential near 0 mV during the plateau phase, and what causes Hirschsprung disease?",
+          "searched": "What keeps the membrane potential near 0 mV during the plateau phase, and what causes Hirschsprung disease?",
+          "answer": "The membrane potential stays near 0 mV during the plateau phase because fast sodium channels close as the potential nears +30 mV and the cell actively pumps Na+ out [1]. Additionally, voltage-gated slow calcium channels open, allowing Ca2+ influx [1]. Hirschsprung disease is caused by absences or a marked reduction in the number of ganglion cells in the myenteric plexus of the rectum [2].",
+          "seconds": 2.74
+        }
+      ],
+      "prompt_tokens": 1140,
+      "answer_tokens": 94,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.2857142857142857,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "r09",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "Where is the SA node located, and which region of the pharynx is closest to the nose?",
+      "seconds": 2.42,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          80,
+          0.691
+        ],
+        [
+          "anatomy-digestive.pdf",
+          81,
+          0.662
+        ],
+        [
+          "anatomy-digestive.pdf",
+          55,
+          0.626
+        ],
+        [
+          "anatomy-digestive.pdf",
+          88,
+          0.626
+        ],
+        [
+          "anatomy-digestive.pdf",
+          84,
+          0.624
+        ],
+        [
+          "anatomy-digestive.pdf",
+          82,
+          0.623
+        ],
+        [
+          "anatomy-digestive.pdf",
+          14,
+          0.621
+        ]
+      ],
+      "left_out": [],
+      "answer": "Not found in your documents.",
+      "raw": "The provided passages do not contain information about the location of the SA node or identify which specific region of the pharynx is closest to the nose. Not found in your documents.",
+      "turns": [
+        {
+          "typed": "Where is the SA node located, and which region of the pharynx is closest to the nose?",
+          "searched": "Where is the SA node located, and which region of the pharynx is closest to the nose?",
+          "answer": "Not found in your documents.",
+          "seconds": 2.42
+        }
+      ],
+      "prompt_tokens": 1171,
+      "answer_tokens": 37,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": true,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "false_refusal"
+        ],
+        "recall": 0.5,
+        "precision": 0.14285714285714285,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "r10",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "What does the AV bundle do? Also, where does bile go after the common hepatic duct?",
+      "seconds": 2.47,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          220,
+          0.735
+        ],
+        [
+          "anatomy-digestive.pdf",
+          221,
+          0.728
+        ],
+        [
+          "anatomy-digestive.pdf",
+          206,
+          0.693
+        ],
+        [
+          "anatomy-digestive.pdf",
+          209,
+          0.687
+        ],
+        [
+          "anatomy-digestive.pdf",
+          219,
+          0.686
+        ],
+        [
+          "anatomy-digestive.pdf",
+          216,
+          0.681
+        ],
+        [
+          "anatomy-digestive.pdf",
+          223,
+          0.677
+        ]
+      ],
+      "left_out": [],
+      "answer": "The provided passages do not contain information about the AV bundle. Regarding bile flow, it goes from the common hepatic duct into either the bile duct (to the duodenum) or the cystic duct (to the gallbladder for storage) [1].",
+      "raw": "The provided passages do not contain information about the AV bundle. Regarding bile flow, it goes from the common hepatic duct into either the bile duct (to the duodenum) or the cystic duct (to the gallbladder for storage) [1].",
+      "turns": [
+        {
+          "typed": "What does the AV bundle do? Also, where does bile go after the common hepatic duct?",
+          "searched": "What does the AV bundle do? Also, where does bile go after the common hepatic duct?",
+          "answer": "The provided passages do not contain information about the AV bundle. Regarding bile flow, it goes from the common hepatic duct into either the bile duct (to the duodenum) or the cystic duct (to the gallbladder for storage) [1].",
+          "seconds": 2.47
+        }
+      ],
+      "prompt_tokens": 1239,
+      "answer_tokens": 54,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "source_not_cited",
+          "keywords"
+        ],
+        "recall": 0.5,
+        "precision": 0.14285714285714285,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "r11",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "Compare what an ECG records with what triggers the gastric central reflexes.",
+      "seconds": 2.18,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          155,
+          0.78
+        ],
+        [
+          "anatomy-digestive.pdf",
+          156,
+          0.756
+        ],
+        [
+          "anatomy-digestive.pdf",
+          149,
+          0.687
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          108,
+          0.684
+        ],
+        [
+          "anatomy-digestive.pdf",
+          37,
+          0.68
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          129,
+          0.67
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          66,
+          0.667
+        ]
+      ],
+      "left_out": [],
+      "answer": "An ECG records the heart's electrical activities from the body surface [4]. In contrast, gastric central reflexes are triggered by the stimulation of stretch receptors in the stomach wall as it fills [1].",
+      "raw": "An ECG records the heart's electrical activities from the body surface [4]. In contrast, gastric central reflexes are triggered by the stimulation of stretch receptors in the stomach wall as it fills [1].",
+      "turns": [
+        {
+          "typed": "Compare what an ECG records with what triggers the gastric central reflexes.",
+          "searched": "Compare what an ECG records with what triggers the gastric central reflexes.",
+          "answer": "An ECG records the heart's electrical activities from the body surface [4]. In contrast, gastric central reflexes are triggered by the stimulation of stretch receptors in the stomach wall as it fills [1].",
+          "seconds": 2.18
+        }
+      ],
+      "prompt_tokens": 1244,
+      "answer_tokens": 42,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.25,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.2857142857142857,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "r12",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "What can a P-R interval longer than 200 msec mean, and what are incisors used for?",
+      "seconds": 2.23,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          112,
+          0.696
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          109,
+          0.625
+        ],
+        [
+          "anatomy-digestive.pdf",
+          233,
+          0.592
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          113,
+          0.59
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          115,
+          0.585
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          116,
+          0.582
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          110,
+          0.582
+        ]
+      ],
+      "left_out": [],
+      "answer": "A P–R interval greater than 200 msec may indicate damage to conducting pathways or the AV node [1].",
+      "raw": "A P–R interval greater than 200 msec may indicate damage to conducting pathways or the AV node [1]. Not found in your documents.",
+      "turns": [
+        {
+          "typed": "What can a P-R interval longer than 200 msec mean, and what are incisors used for?",
+          "searched": "What can a P-R interval longer than 200 msec mean, and what are incisors used for?",
+          "answer": "A P–R interval greater than 200 msec may indicate damage to conducting pathways or the AV node [1].",
+          "seconds": 2.23
+        }
+      ],
+      "prompt_tokens": 1045,
+      "answer_tokens": 32,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "source_not_cited",
+          "keywords"
+        ],
+        "recall": 0.5,
+        "precision": 0.14285714285714285,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "r13",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "if my upper heart chambers just quiver can I still be fine? and whats the S shaped part of the colon called",
+      "seconds": 2.2,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          164,
+          0.657
+        ],
+        [
+          "anatomy-digestive.pdf",
+          165,
+          0.656
+        ],
+        [
+          "anatomy-digestive.pdf",
+          162,
+          0.651
+        ],
+        [
+          "anatomy-digestive.pdf",
+          163,
+          0.648
+        ],
+        [
+          "anatomy-digestive.pdf",
+          167,
+          0.642
+        ],
+        [
+          "anatomy-digestive.pdf",
+          161,
+          0.639
+        ],
+        [
+          "anatomy-digestive.pdf",
+          169,
+          0.638
+        ]
+      ],
+      "left_out": [],
+      "answer": "The provided passages do not contain information about the upper heart chambers or whether quivering indicates a problem. The S-shaped part of the colon is called the sigmoid colon [2].",
+      "raw": "The provided passages do not contain information about the upper heart chambers or whether quivering indicates a problem. The S-shaped part of the colon is called the sigmoid colon [2].",
+      "turns": [
+        {
+          "typed": "if my upper heart chambers just quiver can I still be fine? and whats the S shaped part of the colon called",
+          "searched": "if my upper heart chambers just quiver can I still be fine? and whats the S shaped part of the colon called",
+          "answer": "The provided passages do not contain information about the upper heart chambers or whether quivering indicates a problem. The S-shaped part of the colon is called the sigmoid colon [2].",
+          "seconds": 2.2
+        }
+      ],
+      "prompt_tokens": 1094,
+      "answer_tokens": 36,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "source_not_cited",
+          "keywords"
+        ],
+        "recall": 0.5,
+        "precision": 0.14285714285714285,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "r14",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "What is an ectopic pacemaker, and how long does a gastric epithelial cell live?",
+      "seconds": 2.05,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          115,
+          0.746
+        ],
+        [
+          "anatomy-digestive.pdf",
+          150,
+          0.674
+        ],
+        [
+          "anatomy-digestive.pdf",
+          9,
+          0.667
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          118,
+          0.661
+        ],
+        [
+          "anatomy-digestive.pdf",
+          121,
+          0.655
+        ],
+        [
+          "anatomy-digestive.pdf",
+          155,
+          0.65
+        ],
+        [
+          "anatomy-digestive.pdf",
+          15,
+          0.645
+        ]
+      ],
+      "left_out": [],
+      "answer": "An ectopic pacemaker is a cell responsible for triggering a premature contraction, such as a Purkinje cell or ventricular myocardial cell that depolarizes [4]. A gastric epithelial cell lives for only 3–7 days [1].",
+      "raw": "An ectopic pacemaker is a cell responsible for triggering a premature contraction, such as a Purkinje cell or ventricular myocardial cell that depolarizes [4]. A gastric epithelial cell lives for only 3–7 days [1].",
+      "turns": [
+        {
+          "typed": "What is an ectopic pacemaker, and how long does a gastric epithelial cell live?",
+          "searched": "What is an ectopic pacemaker, and how long does a gastric epithelial cell live?",
+          "answer": "An ectopic pacemaker is a cell responsible for triggering a premature contraction, such as a Purkinje cell or ventricular myocardial cell that depolarizes [4]. A gastric epithelial cell lives for only 3–7 days [1].",
+          "seconds": 2.05
+        }
+      ],
+      "prompt_tokens": 1021,
+      "answer_tokens": 52,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.25,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "keywords"
+        ],
+        "recall": 1.0,
+        "precision": 0.2857142857142857,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "r15",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "Compare how parasympathetic stimulation changes the heart rate with what happens to gastric juice production in the cephalic phase.",
+      "seconds": 2.35,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          124,
+          0.777
+        ],
+        [
+          "anatomy-digestive.pdf",
+          149,
+          0.771
+        ],
+        [
+          "anatomy-digestive.pdf",
+          150,
+          0.753
+        ],
+        [
+          "anatomy-digestive.pdf",
+          156,
+          0.735
+        ],
+        [
+          "anatomy-digestive.pdf",
+          155,
+          0.731
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          127,
+          0.729
+        ],
+        [
+          "anatomy-digestive.pdf",
+          151,
+          0.72
+        ]
+      ],
+      "left_out": [],
+      "answer": "Parasympathetic stimulation decreases heart rate [1]. In contrast, during the cephalic phase of gastric secretion, parasympathetic impulses stimulate the submucosal plexus and increase gastric juice production to approximately 500 mL/h [2][3].",
+      "raw": "Parasympathetic stimulation decreases heart rate [1]. In contrast, during the cephalic phase of gastric secretion, parasympathetic impulses stimulate the submucosal plexus and increase gastric juice production to approximately 500 mL/h [2][3].",
+      "turns": [
+        {
+          "typed": "Compare how parasympathetic stimulation changes the heart rate with what happens to gastric juice production in the cephalic phase.",
+          "searched": "Compare how parasympathetic stimulation changes the heart rate with what happens to gastric juice production in the cephalic phase.",
+          "answer": "Parasympathetic stimulation decreases heart rate [1]. In contrast, during the cephalic phase of gastric secretion, parasympathetic impulses stimulate the submucosal plexus and increase gastric juice production to approximately 500 mL/h [2][3].",
+          "seconds": 2.35
+        }
+      ],
+      "prompt_tokens": 1244,
+      "answer_tokens": 59,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.3333333333333333,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "citation"
+        ],
+        "recall": 1.0,
+        "precision": 0.2857142857142857,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "r16",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "What heart rate counts as bradycardia, and where is the caudate lobe of the liver?",
+      "seconds": 2.4,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          205,
+          0.745
+        ],
+        [
+          "anatomy-digestive.pdf",
+          201,
+          0.701
+        ],
+        [
+          "anatomy-digestive.pdf",
+          209,
+          0.673
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          116,
+          0.671
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          129,
+          0.67
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          8,
+          0.669
+        ],
+        [
+          "anatomy-digestive.pdf",
+          203,
+          0.667
+        ]
+      ],
+      "left_out": [],
+      "answer": "The provided passages do not contain information defining what heart rate counts as bradycardia. The caudate lobe of the liver is located on the posterior surface of the liver [1].",
+      "raw": "The provided passages do not contain information defining what heart rate counts as bradycardia. The caudate lobe of the liver is located on the posterior surface of the liver [1].",
+      "turns": [
+        {
+          "typed": "What heart rate counts as bradycardia, and where is the caudate lobe of the liver?",
+          "searched": "What heart rate counts as bradycardia, and where is the caudate lobe of the liver?",
+          "answer": "The provided passages do not contain information defining what heart rate counts as bradycardia. The caudate lobe of the liver is located on the posterior surface of the liver [1].",
+          "seconds": 2.4
+        }
+      ],
+      "prompt_tokens": 1168,
+      "answer_tokens": 40,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "source_not_cited",
+          "keywords"
+        ],
+        "recall": 0.5,
+        "precision": 0.14285714285714285,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "r17",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "Which nerve carries the parasympathetic supply to the heart, and which nerve monitors the receptors in the salivary reflex?",
+      "seconds": 4.24,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          127,
+          0.74
+        ],
+        [
+          "anatomy-digestive.pdf",
+          190,
+          0.717
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          128,
+          0.681
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          124,
+          0.679
+        ],
+        [
+          "anatomy-digestive.pdf",
+          19,
+          0.675
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          125,
+          0.666
+        ],
+        [
+          "anatomy-digestive.pdf",
+          37,
+          0.662
+        ]
+      ],
+      "left_out": [],
+      "answer": "The vagus nerve (X) carries the parasympathetic supply to the heart [1]. The trigeminal nerve (V) monitors the receptors in the salivary reflex [2].",
+      "raw": "The vagus nerve (X) carries the parasympathetic supply to the heart [1]. The trigeminal nerve (V) monitors the receptors in the salivary reflex [2].",
+      "turns": [
+        {
+          "typed": "Which nerve carries the parasympathetic supply to the heart, and which nerve monitors the receptors in the salivary reflex?",
+          "searched": "Which nerve carries the parasympathetic supply to the heart, and which nerve monitors the receptors in the salivary reflex?",
+          "answer": "The vagus nerve (X) carries the parasympathetic supply to the heart [1]. The trigeminal nerve (V) monitors the receptors in the salivary reflex [2].",
+          "seconds": 4.24
+        }
+      ],
+      "prompt_tokens": 1202,
+      "answer_tokens": 42,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.2857142857142857,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "r18",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "Where do the central veins of the liver lobules drain, and what happens to contraction when preload increases?",
+      "seconds": 2.83,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          215,
+          0.791
+        ],
+        [
+          "anatomy-digestive.pdf",
+          212,
+          0.736
+        ],
+        [
+          "anatomy-digestive.pdf",
+          217,
+          0.719
+        ],
+        [
+          "anatomy-digestive.pdf",
+          213,
+          0.717
+        ],
+        [
+          "anatomy-digestive.pdf",
+          208,
+          0.701
+        ],
+        [
+          "anatomy-digestive.pdf",
+          216,
+          0.694
+        ],
+        [
+          "anatomy-digestive.pdf",
+          97,
+          0.688
+        ]
+      ],
+      "left_out": [],
+      "answer": "The central veins of all liver lobules drain into a central vein, which then merge to form hepatic veins that empty into the inferior vena cava [1]. The provided passages do not contain information about what happens to contraction when preload increases.",
+      "raw": "The central veins of all liver lobules drain into a central vein, which then merge to form hepatic veins that empty into the inferior vena cava [1]. The provided passages do not contain information about what happens to contraction when preload increases.",
+      "turns": [
+        {
+          "typed": "Where do the central veins of the liver lobules drain, and what happens to contraction when preload increases?",
+          "searched": "Where do the central veins of the liver lobules drain, and what happens to contraction when preload increases?",
+          "answer": "The central veins of all liver lobules drain into a central vein, which then merge to form hepatic veins that empty into the inferior vena cava [1]. The provided passages do not contain information about what happens to contraction when preload increases.",
+          "seconds": 2.83
+        }
+      ],
+      "prompt_tokens": 1106,
+      "answer_tokens": 51,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "source_not_cited",
+          "keywords"
+        ],
+        "recall": 0.5,
+        "precision": 0.14285714285714285,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "r19",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "why is the wall on the right side of my heart thinner than the left? and what do gallstones do to the gallbladder",
+      "seconds": 3.55,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          47,
+          0.785
+        ],
+        [
+          "anatomy-digestive.pdf",
+          219,
+          0.725
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          44,
+          0.717
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          48,
+          0.715
+        ],
+        [
+          "anatomy-digestive.pdf",
+          220,
+          0.713
+        ],
+        [
+          "anatomy-digestive.pdf",
+          240,
+          0.712
+        ],
+        [
+          "anatomy-digestive.pdf",
+          221,
+          0.705
+        ]
+      ],
+      "left_out": [],
+      "answer": "The wall of the right ventricle is thinner because it sends blood to the adjacent lungs (pulmonary circuit), where contraction squeezes against the left ventricle with minimal effort and low pressure [3]. The wall of the left ventricle is much thicker because it must generate tremendous force [1]. Gallstones may block the cystic duct or common bile duct [6]. Irritation and damage to the gallbladder wall are caused by gallstones that are too large to pass [6].",
+      "raw": "The wall of the right ventricle is thinner because it sends blood to the adjacent lungs (pulmonary circuit), where contraction squeezes against the left ventricle with minimal effort and low pressure [3]. The wall of the left ventricle is much thicker because it must generate tremendous force [1]. Gallstones may block the cystic duct or common bile duct [6]. Irritation and damage to the gallbladder wall are caused by gallstones that are too large to pass [6].",
+      "turns": [
+        {
+          "typed": "why is the wall on the right side of my heart thinner than the left? and what do gallstones do to the gallbladder",
+          "searched": "why is the wall on the right side of my heart thinner than the left? and what do gallstones do to the gallbladder",
+          "answer": "The wall of the right ventricle is thinner because it sends blood to the adjacent lungs (pulmonary circuit), where contraction squeezes against the left ventricle with minimal effort and low pressure [3]. The wall of the left ventricle is much thicker because it must generate tremendous force [1]. Gallstones may block the cystic duct or common bile duct [6]. Irritation and damage to the gallbladder wall are caused by gallstones that are too large to pass [6].",
+          "seconds": 3.55
+        }
+      ],
+      "prompt_tokens": 1192,
+      "answer_tokens": 102,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.16666666666666666,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "citation"
+        ],
+        "recall": 1.0,
+        "precision": 0.2857142857142857,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "r20",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "What do the semilunar valves prevent? And what is the myenteric plexus made of?",
+      "seconds": 2.5,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          54,
+          0.698
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          49,
+          0.689
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          51,
+          0.668
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          56,
+          0.654
+        ],
+        [
+          "anatomy-digestive.pdf",
+          20,
+          0.654
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          48,
+          0.65
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          76,
+          0.644
+        ]
+      ],
+      "left_out": [],
+      "answer": "Semilunar valves prevent backflow of blood from the aorta and pulmonary trunk back into ventricles [1]. The myenteric plexus is made of a network of sensory neurons and autonomic nerve fibers [5].",
+      "raw": "Semilunar valves prevent backflow of blood from the aorta and pulmonary trunk back into ventricles [1]. The myenteric plexus is made of a network of sensory neurons and autonomic nerve fibers [5].",
+      "turns": [
+        {
+          "typed": "What do the semilunar valves prevent? And what is the myenteric plexus made of?",
+          "searched": "What do the semilunar valves prevent? And what is the myenteric plexus made of?",
+          "answer": "Semilunar valves prevent backflow of blood from the aorta and pulmonary trunk back into ventricles [1]. The myenteric plexus is made of a network of sensory neurons and autonomic nerve fibers [5].",
+          "seconds": 2.5
+        }
+      ],
+      "prompt_tokens": 1104,
+      "answer_tokens": 48,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.2,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.2857142857142857,
+        "obeyed": false
+      }
+    }
+  ]
+}

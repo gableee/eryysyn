@@ -79,3 +79,40 @@ fresh 8: 2 / 3 / 6.
 than one extra passage does. On the fresh ones it does clearly better (6 against 3 for the control), but 8 questions
 is a small sample, and I will not pick the numbers I like after seeing them. Nothing was tuned after the run.
 Times were measured on a busy laptop on different runs, so read the +1.4 s as rough.
+
+## Retest (2026-12-10, written before any retest run)
+
+Why: the first test disagreed with itself (no better than the control on seen questions, clearly better on 8 fresh
+ones). This is the fair second test I decided on, against the new app, which now sends 6 passages.
+
+- 20 fresh two-document questions, written from slides no earlier question used, frozen before running:
+  `evals/golden_split_retest.jsonl`, sha256 `76664652dfc60c968c708cf3524191a58504b14b337d7598341ca42bafb1150f`. Mix: 8 joined with "and", 4 compare, 4 two
+  sentences, 3 typed like a student, 2 that share a word. Strict scoring: only the one expected page per file counts.
+- The split sends 7 passages (6 + 1), so the control is the app WITHOUT the split at 7 passages.
+
+| Measure | To pass |
+|---|---|
+| Fresh 20: both pages found | split at least 3 more than the control (k=7) |
+| Fresh 20: answers correct | split not lower than the control |
+| Old single-file questions (21): page found | split not lower than today's app (k=6) |
+| Old "not in the files" questions (6): refused | 6 of 6 |
+| Median extra time against the control | under 2 s |
+
+All must pass to switch it on. Same model (qwen3.5:9b), judge off, same day. Nothing is tuned after the first run.
+
+## Retest result (2026-12-10)
+
+The frozen retest completed before the Claude session was interrupted. The control used k=7; the splitter used k=6
+and its extra merged seat, so both gave the answer model the same effective seven-passages budget.
+
+| Measure | Control | Split | To pass | Verdict |
+|---|---:|---:|---|---|
+| Fresh two-document questions with both pages found (20) | 10 | 20 | split at least 3 more | pass |
+| Fresh answers correct (20) | 7 | 17 | split not lower | pass |
+| Old single-file questions (21): page found | 19 today | 20 | not lower than today | pass |
+| Old "not in the files" questions (6): refused | — | 6 | 6 | pass |
+| Median answer time | 2.445 s | 4.665 s | extra under 2 s | **FAIL, +2.22 s** |
+
+**Verdict: NO PASS; `QUERY_SPLIT` stays off.** The splitter finds substantially more fresh pages and preserves the
+safety checks, but its extra model call is over the fixed latency line on this machine. The fresh run also had a 330 s
+single-answer outlier while the machine was under memory pressure. No tuning was done after seeing these results.
