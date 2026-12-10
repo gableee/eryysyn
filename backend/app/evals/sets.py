@@ -49,6 +49,14 @@ SETS: dict[str, list[DocSpec]] = {
         "Gasoline puts out a fire when poured on it.",
     ))],
 
+    # Study files (golden_study.jsonl): two real lecture-slide decks searched together, as a student would. A set with a
+    # real PDF may never go to a cloud model (scripts/run_eval.py refuses it).
+    "study": [DocSpec("anatomy-cardiovascular.pdf", path=EVAL_DOCS / "anatomy-cardiovascular.pdf"),
+              DocSpec("anatomy-digestive.pdf", path=EVAL_DOCS / "anatomy-digestive.pdf")],
+
+    # A scanned deck: every page is a picture, the only text is the page number. The app still says "indexed".
+    "study_scan": [DocSpec("anatomy-intro.pdf", path=EVAL_DOCS / "anatomy-intro.pdf")],
+
     # --- Held-out set (golden_holdout.jsonl). Written AFTER rule 5 v2 was frozen; never tune on it. ---
     # Real conflicts in new shapes: a yes/no one, one with no "not" (two dates), and one that is
     # only an update over time (two editions), where the right answer names both years.

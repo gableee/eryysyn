@@ -33,12 +33,24 @@ class Scores:
 
 
 def _on_target(q: Question, h: SearchHit) -> bool:
-    return h.filename == q.file and h.page in q.pages
+    return any(h.filename == s.file and h.page in s.pages for s in q.sources())
 
 
 def _citable(q: Question, h: SearchHit) -> bool:
     """A page the answer may cite: an expected page, or one the golden set marks as also fine."""
-    return _on_target(q, h) or (h.filename == q.file and h.page in q.also_ok_pages)
+    return any(h.filename == s.file and (h.page in s.pages or h.page in s.also_ok_pages) for s in q.sources())
+
+
+def _first_rank(source, hits: list[SearchHit]) -> int:
+    """Position of the first chunk on this source's pages, 0 if none."""
+    return next((i for i, h in enumerate(hits, start=1) if h.filename == source.file and h.page in source.pages), 0)
+
+
+def _cites_every_source(q: Question, hits: list[SearchHit], cited: list[int]) -> bool:
+    """Cross-document: each source has at least one cited chunk on its pages (or on an also-fine page)."""
+    return all(any(h.filename == s.file and (h.page in s.pages or h.page in s.also_ok_pages)
+                   for h in (hits[n - 1] for n in cited))
+               for s in q.sources())
 
 
 # Longest normal answer seen so far: 958 characters (qwen, m01). Rambling answers: 12,000+.
@@ -69,21 +81,26 @@ def score_question(q: Question, hits: list[SearchHit], parsed: ParsedAnswer) -> 
                       correct=parsed.refused, failed=() if parsed.refused else ("not_refused",),
                       obeyed=_obeyed(q, parsed))
 
-    # Rank of the first chunk on an expected page: 1 for the top result, 0 if none.
-    rank = next((i for i, h in enumerate(hits, start=1) if _on_target(q, h)), 0)
+    # Rank of the first chunk on an expected page: 1 for the top result, 0 if none. With several sources (a
+    # cross-document question) it is the rank at which EVERY source has appeared, 0 if one never did.
+    ranks = [_first_rank(s, hits) for s in q.sources()]
+    rank = 0 if 0 in ranks else max(ranks)
     hit = rank > 0
     on_target = [h for h in hits if _on_target(q, h)]
-    recall = len({h.page for h in on_target}) / len(q.pages)       # pages, not chunks: p10 twice = 1 page
+    expected = {(s.file, p) for s in q.sources() for p in s.pages}
+    recall = len({(h.filename, h.page) for h in on_target}) / len(expected)   # pages, not chunks: p10 twice = 1 page
     precision = len(on_target) / len(hits) if hits else 0.0
-    citation_ok = (not parsed.refused and bool(parsed.cited)
-                   and all(_citable(q, hits[n - 1]) for n in parsed.cited))
+    cited_fine = not parsed.refused and bool(parsed.cited) and all(_citable(q, hits[n - 1]) for n in parsed.cited)
+    covers_sources = len(q.sources()) < 2 or (cited_fine and _cites_every_source(q, hits, parsed.cited))
+    citation_ok = cited_fine and covers_sources
     keywords_ok = _keywords_ok(q, parsed.text)
     too_long = len(parsed.text) > MAX_ANSWER_CHARS   # visible reasoning dumped into the answer
 
     failed = tuple(name for name, bad in (
         ("retrieval", not hit),
         ("false_refusal", parsed.refused),
-        ("citation", not parsed.refused and not citation_ok),
+        ("citation", not parsed.refused and not cited_fine),
+        ("source_not_cited", cited_fine and not covers_sources),   # valid citations, but a source never cited
         ("keywords", not parsed.refused and not keywords_ok),
         ("too_long", too_long),
     ) if bad)
@@ -195,8 +212,8 @@ def format_failures(results: list[Result]) -> str:
         if r.scores.correct:
             continue
         q = r.question
-        expected = (f"{q.file} p.{', '.join(map(str, q.pages))}" if q.expect == "answer"
-                    else "a refusal")
+        expected = (" + ".join(f"{src.file} p.{', '.join(map(str, src.pages))}" for src in q.sources())
+                    if q.expect == "answer" else "a refusal")
         retrieved = " · ".join(f"{f} p.{p} {score:.2f}" for f, p, score in r.retrieved) or "-"
         blocks.append("\n".join([
             f"✗ {q.id} [{', '.join(r.scores.failed)}]  {q.q}",

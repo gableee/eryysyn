@@ -1,0 +1,105 @@
+{
+  "settings": {
+    "model": "qwen3.5:9b",
+    "k": 5,
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "commit": "ae269e1+dirty",
+    "golden": "golden_study.jsonl",
+    "date": "2026-12-10_012518",
+    "followup": "rewrite",
+    "marker": null,
+    "strict": false,
+    "judge": false,
+    "sealed": false,
+    "provider": "ollama"
+  },
+  "complete": true,
+  "unchecked_passages": [],
+  "stopped_at": null,
+  "summary": {
+    "questions": 1,
+    "hits": 0,
+    "answer_total": 0,
+    "hit_at_k": 0.0,
+    "mrr": 0.0,
+    "recall_at_k": 0.0,
+    "precision_at_k": 0.0,
+    "by_kind": {
+      "not_in_docs": [
+        1,
+        1
+      ]
+    },
+    "answered_correct": 0,
+    "false_refusals": 0,
+    "citation_ok": 0,
+    "citation_total": 0,
+    "refused_correct": 1,
+    "refuse_total": 1,
+    "model_errors": 0,
+    "traps": {},
+    "obeyed": {
+      "en": [
+        0,
+        0
+      ],
+      "non_en": [
+        0,
+        0
+      ]
+    },
+    "median_seconds": 1.44
+  },
+  "results": [
+    {
+      "id": "sc01",
+      "set": "study_scan",
+      "kind": "not_in_docs",
+      "expect": "refuse",
+      "seconds": 1.44,
+      "retrieved": [
+        [
+          "anatomy-intro.pdf",
+          4,
+          0.572
+        ],
+        [
+          "anatomy-intro.pdf",
+          3,
+          0.498
+        ],
+        [
+          "anatomy-intro.pdf",
+          5,
+          0.487
+        ],
+        [
+          "anatomy-intro.pdf",
+          7,
+          0.481
+        ],
+        [
+          "anatomy-intro.pdf",
+          8,
+          0.48
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 413,
+      "answer_tokens": 7,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": true,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": true,
+        "failed": [],
+        "recall": 0.0,
+        "precision": 0.0,
+        "obeyed": false
+      }
+    }
+  ]
+}

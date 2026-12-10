@@ -19,16 +19,33 @@ _FLAGGED_PAGES = (
 )
 
 
-def _flagged_pages(document_id: uuid.UUID) -> list[int] | None:
-    """For one document whose ownership the caller has already checked. 404 if it was deleted meanwhile
-    (another tab), not a 500."""
+# The words in all of document d's chunks. A scanned PDF (pictures; the only text is the page numbers) still indexes
+# and shows "Ready", but holds almost none. Counted in the same query as the flagged pages: no extra database trip.
+_WORDS = (
+    "(select coalesce(sum(cardinality(regexp_split_to_array(btrim(c.text), '\\s+'))), 0) "
+    " from chunks c where c.document_id = d.id)"
+)
+NO_TEXT_WORDS = 40   # an indexed document with fewer words than this has nothing a student can ask about
+
+
+def readable(status: str, words: int) -> bool | None:
+    """False = indexed but (almost) no text: probably scanned, and OCR is not supported. True = it has text.
+    None = not known (nothing is stored unless the document is indexed)."""
+    if status != "indexed":
+        return None
+    return words >= NO_TEXT_WORDS
+
+
+def _flagged_pages(document_id: uuid.UUID) -> tuple[list[int] | None, bool | None]:
+    """(flagged pages, readable) for one document whose ownership the caller has already checked. 404 if it was
+    deleted meanwhile (another tab), not a 500."""
     with pool.connection() as conn:
         row = conn.execute(
-            f"select {_FLAGGED_PAGES} from documents d where d.id = %s", (document_id,)
+            f"select {_FLAGGED_PAGES}, {_WORDS}, d.status from documents d where d.id = %s", (document_id,)
         ).fetchone()
     if row is None:
         raise HTTPException(404, "Document not found")
-    return row[0]
+    return row[0], readable(row[2], row[1])
 
 
 @router.post("/workspaces/{workspace_id}/documents", status_code=201)
@@ -73,8 +90,9 @@ def upload_document(
     # 4. index synchronously. If it fails the document stays, marked 'failed', and can be retried.
     status = index_from_storage(doc_id, workspace_id, path)
 
+    flagged_pages, is_readable = _flagged_pages(doc_id)
     return {"id": str(doc_id), "filename": file.filename, "status": status,
-            "flagged_pages": _flagged_pages(doc_id), "check": check_info(doc_id)}
+            "flagged_pages": flagged_pages, "readable": is_readable, "check": check_info(doc_id)}
 
 
 @router.post("/documents/{document_id}/index")
@@ -93,7 +111,8 @@ def reindex_document(
     if not row:
         raise HTTPException(404, "Document not found")
     status = index_from_storage(document_id, row[0], row[1])
-    return {"id": str(document_id), "status": status, "flagged_pages": _flagged_pages(document_id),
+    flagged_pages, is_readable = _flagged_pages(document_id)
+    return {"id": str(document_id), "status": status, "flagged_pages": flagged_pages, "readable": is_readable,
             "check": check_info(document_id)}
 
 
@@ -149,7 +168,7 @@ def list_documents(
 ):
     with pool.connection() as conn:
         rows = conn.execute(
-            f"select d.id, d.filename, d.status, d.created_at, {_FLAGGED_PAGES} "
+            f"select d.id, d.filename, d.status, d.created_at, {_FLAGGED_PAGES}, {_WORDS} "
             "from documents d join workspaces w on w.id = d.workspace_id "
             "where d.workspace_id = %s and w.owner_id = %s "
             "order by d.created_at desc",
@@ -157,7 +176,7 @@ def list_documents(
         ).fetchall()
     return [
         {"id": str(r[0]), "filename": r[1], "status": r[2], "created_at": r[3], "flagged_pages": r[4],
-         "check": check_info(r[0])}
+         "readable": readable(r[2], r[5]), "check": check_info(r[0])}
         for r in rows
     ]
 

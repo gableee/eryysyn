@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { DocumentRow } from './DocumentRow'
+import { NO_TEXT_NOTE, NO_TEXT_STATUS } from './readableCopy'
 import { pollInterval } from './hooks'
 import { EmptyLibrary } from './EmptyLibrary'
 import { UploadZone } from './UploadZone'
@@ -53,6 +54,31 @@ describe('DocumentRow: text that looks like instructions to an AI', () => {
   it('shows nothing when the backend sends no flagged_pages at all', () => {
     const { container } = render(<DocumentRow doc={doc('indexed')} />)   // the fixture has no such field
     expect(container).not.toHaveTextContent('instructions to an AI')
+  })
+})
+
+describe('DocumentRow: a PDF with no readable text (scanned)', () => {
+  const scanned = (readable: boolean | null | undefined, status: LibraryDocument['status'] = 'indexed'): LibraryDocument =>
+    ({ ...doc(status), readable })
+  it('says so, in words, instead of Ready', () => {
+    render(<DocumentRow doc={scanned(false)} />)
+    expect(screen.getByText(NO_TEXT_STATUS)).toBeInTheDocument()
+    expect(screen.getByText(NO_TEXT_NOTE)).toBeInTheDocument()
+    expect(screen.queryByText('Ready')).not.toBeInTheDocument()
+  })
+  it.each([[true], [null], [undefined]])('shows Ready and no note when readable is %s', (readable) => {
+    render(<DocumentRow doc={scanned(readable)} />)
+    expect(screen.getByText('Ready')).toBeInTheDocument()
+    expect(screen.queryByText(NO_TEXT_NOTE)).not.toBeInTheDocument()
+  })
+  it('a failed document keeps its own message, never the no-text one', () => {
+    render(<DocumentRow doc={scanned(false, 'failed')} />)
+    expect(screen.getByText("Couldn't read it")).toBeInTheDocument()
+    expect(screen.queryByText(NO_TEXT_NOTE)).not.toBeInTheDocument()
+  })
+  it('the note names a reason and what the student can do', () => {
+    expect(NO_TEXT_NOTE).toMatch(/scanned/i)
+    expect(NO_TEXT_NOTE).toMatch(/text/i)
   })
 })
 

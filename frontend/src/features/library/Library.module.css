@@ -48,6 +48,7 @@
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-14); color: var(--muted); }
 .ok { color: var(--ok); }
 .bad { color: var(--err); }
+.warn { color: var(--warn); }
 .statusWide { grid-column: 3 / -1; }               /* uploading: no actions yet, the message gets their space */
 .actions { display: inline-flex; gap: 4px; justify-content: flex-end; }
 .actions > * { white-space: nowrap; }               /* a button label never breaks ("Delet / e") */
