@@ -11,6 +11,7 @@ from app.llm import client as llm_client
 from app.services import chat as chat_service
 from app.services import claim_check
 from app.services.claim_check import AnswerCheck, ClaimCheck
+from app.services.retrieval import DEFAULT_K
 from app.rag.claims import Claim
 from app.llm.client import LLMError, LLMUnavailable
 from app.rag import rewrite as rewrite_module
@@ -1058,7 +1059,10 @@ def test_left_out_notes_name_each_page_once_and_at_most_k(chat, monkeypatch):
     monkeypatch.setattr(chat_service, "search_for_answer", lambda w, q, k: (hits, left_out))
     monkeypatch.setattr(llm_client, "generate", fake("The rule applies [1]."))
     body = ask(token, conv).json()
-    expected = [("law.pdf", 4), ("other.pdf", 4), ("law.pdf", 6), ("law.pdf", 7), ("law.pdf", 8)]   # k = 5
+    distinct = [("law.pdf", 4), ("other.pdf", 4), ("law.pdf", 6), ("law.pdf", 7), ("law.pdf", 8), ("law.pdf", 9),
+                ("law.pdf", 10), ("law.pdf", 11)]
+    assert len(distinct) > DEFAULT_K                                           # so the cap really cuts
+    expected = distinct[:DEFAULT_K]
     assert [(f["filename"], f["page"]) for f in body["flagged_sources"]] == expected
     assert all(f["n"] is None for f in body["flagged_sources"])
     assert _saved_flagged(body["message_id"]) == [(i, None, f, p) for i, (f, p) in enumerate(expected)]
@@ -1070,7 +1074,9 @@ def test_a_refusal_also_gets_deduped_and_capped_notes(chat, monkeypatch):
     monkeypatch.setattr(chat_service, "search_for_answer", lambda w, q, k: ([], left_out))
     body = ask(token, conv).json()
     assert body["refused"] is True
-    assert [f["page"] for f in body["flagged_sources"]] == [2, 3, 4, 5, 6]
+    distinct = [2, 3, 4, 5, 6, 7, 8]
+    assert len(distinct) > DEFAULT_K                                           # so the cap really cuts
+    assert [f["page"] for f in body["flagged_sources"]] == distinct[:DEFAULT_K]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1260,12 +1266,12 @@ def test_checking_notes_are_one_per_file_at_most_k_and_failed_share_the_page_cut
     body = ask(token, conv).json()
     assert body["refused"] is True
     assert body["checking_sources"] == [{"filename": f, "seconds_left": None}
-                                        for f in ["a.pdf", "f1.pdf", "f2.pdf", "f3.pdf", "f4.pdf"]]
-    assert asked == docs[:5]                                                   # once per file, only those shown
+                                        for f in ["a.pdf", "f1.pdf", "f2.pdf", "f3.pdf", "f4.pdf", "f5.pdf"]]
+    assert asked == docs[:6]                                                   # once per file, only those shown
     assert [(f["page"], f["reason"]) for f in body["flagged_sources"]] == [
-        (4, "unchecked"), (5, "unchecked"), (6, "flagged"), (7, "flagged"), (8, "flagged")]   # one cut of k = 5
+        (4, "unchecked"), (5, "unchecked"), (6, "flagged"), (7, "flagged"), (8, "flagged"), (9, "flagged")]  # k = 6
     assert _saved_checking(body["message_id"]) == [(i, f) for i, f in
-                                                   enumerate(["a.pdf", "f1.pdf", "f2.pdf", "f3.pdf", "f4.pdf"])]
+                                                   enumerate(["a.pdf", "f1.pdf", "f2.pdf", "f3.pdf", "f4.pdf", "f5.pdf"])]
 
 
 def test_judge_on_user_b_never_gets_notes_or_passages_from_user_a_pending_chunks(env, judge_on, monkeypatch):
