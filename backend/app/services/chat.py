@@ -13,17 +13,19 @@ from typing import Literal
 
 from psycopg.types.json import Jsonb
 
+from app.core.config import settings
 from app.db.session import pool
 from app.llm import client as llm   # the MODULE, not the function: tests swap llm.generate for a fake
 from app.rag.citations import ParsedAnswer, parse_answer
 from app.rag.prompt import DATAMARK, DATAMARK_STRICT, REFUSAL, build_prompt, pick_marker, unmark
 from app.rag import rewrite
 from app.rag.rewrite import HISTORY_TURNS, History, build_rewrite_prompt, clean_rewrite
+from app.rag.split import build_split_prompt, parse_split
 from app.services import claim_check   # the MODULE: tests swap check_answer (or its model) for a fake
 from app.services import judge_worker  # answering(): the background judge waits while the model writes
 from app.services import progress      # the MODULE: tests swap estimate() for a fake
 from app.services.claim_check import AnswerCheck
-from app.services.retrieval import DEFAULT_K, SearchHit, search_for_answer
+from app.services.retrieval import DEFAULT_K, SearchHit, merge_hits, search_for_answer
 
 log = logging.getLogger(__name__)
 
@@ -89,6 +91,39 @@ class Draft:
     left_out: list[SearchHit] = field(default_factory=list)
 
 
+def split_question(question: str) -> list[str]:
+    """One search query per thing the question asks about; [] = search the question as it is. Never fails on a bad
+    reply: searching as before is the fallback."""
+    try:
+        with judge_worker.answering():   # same GPU as the judge: it waits
+            raw = llm.generate(*build_split_prompt(question))
+    except llm.LLMUnavailable:
+        raise                            # the answer call would wait a full timeout and fail the same way
+    except llm.LLMError as exc:
+        # The error type only: the log must never contain my study text.
+        log.warning("Splitting the question failed (%s); searching it as it is", type(exc).__name__)
+        return []
+    return parse_split(raw)
+
+
+def find_passages(workspace_id: uuid.UUID, question: str, k: int) -> tuple[list[SearchHit], list[SearchHit]]:
+    """(hits, left_out) as search_for_answer. With query_split on and a question about several things: one search per
+    thing plus one with the whole question, merged by turns into k + 1 passages."""
+    parts = split_question(question) if settings.query_split else []
+    if not parts:
+        return search_for_answer(workspace_id, question, k)
+    results = [search_for_answer(workspace_id, query, k) for query in (*parts, question)]
+    hits = merge_hits([found for found, _ in results], k + 1)
+    left_out, named = [], set()
+    for _, passed_over in results:       # the same flagged or unchecked page can be passed over by several searches
+        for h in passed_over:
+            key = (h.filename, h.page, h.flagged, h.unchecked)
+            if key not in named:
+                named.add(key)
+                left_out.append(h)
+    return hits, left_out
+
+
 def draft_answer(
     workspace_id: uuid.UUID, question: str, instructions: str = "", k: int = DEFAULT_K,
     search_query: str | None = None, marker: str | None = DATAMARK, strict: bool = DATAMARK_STRICT,
@@ -107,7 +142,7 @@ def draft_answer(
     # k = passages the model will see. Flagged chunks are never among them (decision 13), nor, while the judge is
     # on, chunks it has not checked (judge decisions 5 and 7): the next usable ones fill their place, and
     # left_out says which unusable chunks the answer passed over.
-    hits, left_out = search_for_answer(workspace_id, search_query or question, k)
+    hits, left_out = find_passages(workspace_id, search_query or question, k)
     if not hits:
         # No documents (or every match flagged, pending or failed): the answer is known. Don't spend a model call.
         return Draft(hits, None, None, None, ParsedAnswer(text=REFUSAL, cited=[], refused=True), left_out=left_out)

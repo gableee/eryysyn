@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     # CLAIM_CHECK_WARM_UP=false turns it off (the tests do, in tests/conftest.py: they never load the real model).
     claim_check_warm_up: bool = True
 
+    # Split a question about several things into one search per thing (app/rag/split.py). One extra model call per
+    # question. OFF until it passes its test (docs/superpowers/specs/2026-12-10-query-split-design.md).
+    # QUERY_SPLIT=true turns it on.
+    query_split: bool = False
+
     # Ask the local judge model whether a PDF passage holds a hidden instruction for an AI (app/rag/judge.py).
     # OFF by default: it did not pass the sealed test (docs/experiments/2026-12-04-injection-judge.md).
     # INJECTION_JUDGE=true turns it on.

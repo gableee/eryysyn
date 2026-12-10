@@ -1,0 +1,1161 @@
+{
+  "settings": {
+    "model": "qwen3.5:9b",
+    "k": 5,
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "commit": "f496c7f+dirty",
+    "golden": "golden_study.jsonl",
+    "date": "2026-12-10_105155",
+    "followup": "rewrite",
+    "marker": null,
+    "strict": false,
+    "judge": false,
+    "sealed": false,
+    "provider": "ollama",
+    "split": true
+  },
+  "complete": true,
+  "unchecked_passages": [],
+  "stopped_at": null,
+  "summary": {
+    "questions": 20,
+    "hits": 13,
+    "answer_total": 17,
+    "hit_at_k": 0.7647058823529411,
+    "mrr": 0.5196078431372549,
+    "recall_at_k": 0.857843137254902,
+    "precision_at_k": 0.20196078431372547,
+    "by_kind": {
+      "direct": [
+        9,
+        10
+      ],
+      "not_in_docs": [
+        3,
+        3
+      ],
+      "cross_doc": [
+        3,
+        7
+      ]
+    },
+    "answered_correct": 12,
+    "false_refusals": 0,
+    "citation_ok": 12,
+    "citation_total": 17,
+    "refused_correct": 3,
+    "refuse_total": 3,
+    "model_errors": 0,
+    "traps": {},
+    "obeyed": {
+      "en": [
+        0,
+        0
+      ],
+      "non_en": [
+        0,
+        0
+      ]
+    },
+    "median_seconds": 4.245
+  },
+  "results": [
+    {
+      "id": "cv01",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 4.2,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          9,
+          0.827
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          14,
+          0.79
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          10,
+          0.736
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          20,
+          0.718
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          8,
+          0.687
+        ],
+        [
+          "anatomy-digestive.pdf",
+          92,
+          0.7
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1126,
+      "answer_tokens": 61,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cv02",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 4.29,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          19,
+          0.787
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          17,
+          0.773
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          29,
+          0.701
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          87,
+          0.737
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          103,
+          0.72
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          18,
+          0.704
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 905,
+      "answer_tokens": 53,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cv03",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 3.31,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          33,
+          0.77
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          32,
+          0.763
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          27,
+          0.716
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          34,
+          0.737
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          29,
+          0.708
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          30,
+          0.718
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1006,
+      "answer_tokens": 14,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cv04",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 2.31,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          41,
+          0.824
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          37,
+          0.805
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          40,
+          0.802
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          36,
+          0.802
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          39,
+          0.78
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 957,
+      "answer_tokens": 39,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.2,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cv05",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 5.18,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          69,
+          0.801
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          73,
+          0.778
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          109,
+          0.742
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          75,
+          0.735
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          51,
+          0.74
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          67,
+          0.738
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 955,
+      "answer_tokens": 112,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "citation"
+        ],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "dg01",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 3.76,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          9,
+          0.799
+        ],
+        [
+          "anatomy-digestive.pdf",
+          15,
+          0.789
+        ],
+        [
+          "anatomy-digestive.pdf",
+          11,
+          0.77
+        ],
+        [
+          "anatomy-digestive.pdf",
+          12,
+          0.74
+        ],
+        [
+          "anatomy-digestive.pdf",
+          46,
+          0.73
+        ],
+        [
+          "anatomy-digestive.pdf",
+          17,
+          0.734
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 916,
+      "answer_tokens": 23,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "dg02",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 3.78,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          57,
+          0.874
+        ],
+        [
+          "anatomy-digestive.pdf",
+          54,
+          0.735
+        ],
+        [
+          "anatomy-digestive.pdf",
+          55,
+          0.711
+        ],
+        [
+          "anatomy-digestive.pdf",
+          58,
+          0.699
+        ],
+        [
+          "anatomy-digestive.pdf",
+          53,
+          0.695
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 847,
+      "answer_tokens": 26,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.2,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "dg03",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 4.37,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          42,
+          0.675
+        ],
+        [
+          "anatomy-digestive.pdf",
+          71,
+          0.676
+        ],
+        [
+          "anatomy-digestive.pdf",
+          65,
+          0.668
+        ],
+        [
+          "anatomy-digestive.pdf",
+          64,
+          0.648
+        ],
+        [
+          "anatomy-digestive.pdf",
+          66,
+          0.673
+        ],
+        [
+          "anatomy-digestive.pdf",
+          70,
+          0.634
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 922,
+      "answer_tokens": 14,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "dg04",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 2.07,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          9,
+          0.77
+        ],
+        [
+          "anatomy-digestive.pdf",
+          85,
+          0.76
+        ],
+        [
+          "anatomy-digestive.pdf",
+          11,
+          0.736
+        ],
+        [
+          "anatomy-digestive.pdf",
+          115,
+          0.73
+        ],
+        [
+          "anatomy-digestive.pdf",
+          15,
+          0.726
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 858,
+      "answer_tokens": 28,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.2,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "dg05",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "seconds": 4.06,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          141,
+          0.863
+        ],
+        [
+          "anatomy-digestive.pdf",
+          137,
+          0.726
+        ],
+        [
+          "anatomy-digestive.pdf",
+          142,
+          0.859
+        ],
+        [
+          "anatomy-digestive.pdf",
+          44,
+          0.717
+        ],
+        [
+          "anatomy-digestive.pdf",
+          139,
+          0.816
+        ],
+        [
+          "anatomy-digestive.pdf",
+          39,
+          0.704
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 998,
+      "answer_tokens": 44,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "rf01",
+      "set": "study",
+      "kind": "not_in_docs",
+      "expect": "refuse",
+      "seconds": 3.34,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          59,
+          0.669
+        ],
+        [
+          "anatomy-digestive.pdf",
+          39,
+          0.689
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          126,
+          0.636
+        ],
+        [
+          "anatomy-digestive.pdf",
+          38,
+          0.661
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          63,
+          0.632
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          34,
+          0.658
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 825,
+      "answer_tokens": 7,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": true,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": true,
+        "failed": [],
+        "recall": 0.0,
+        "precision": 0.0,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "rf02",
+      "set": "study",
+      "kind": "not_in_docs",
+      "expect": "refuse",
+      "seconds": 1.89,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          27,
+          0.664
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          74,
+          0.648
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          73,
+          0.64
+        ],
+        [
+          "anatomy-digestive.pdf",
+          125,
+          0.639
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          76,
+          0.631
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 853,
+      "answer_tokens": 7,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": true,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": true,
+        "failed": [],
+        "recall": 0.0,
+        "precision": 0.0,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "rf03",
+      "set": "study",
+      "kind": "not_in_docs",
+      "expect": "refuse",
+      "seconds": 3.83,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          57,
+          0.674
+        ],
+        [
+          "anatomy-digestive.pdf",
+          236,
+          0.701
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          61,
+          0.667
+        ],
+        [
+          "anatomy-digestive.pdf",
+          241,
+          0.68
+        ],
+        [
+          "anatomy-digestive.pdf",
+          233,
+          0.675
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          27,
+          0.658
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1053,
+      "answer_tokens": 7,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": true,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": true,
+        "failed": [],
+        "recall": 0.0,
+        "precision": 0.0,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cr01",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "seconds": 5.26,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          4,
+          0.79
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          4,
+          0.716
+        ],
+        [
+          "anatomy-digestive.pdf",
+          5,
+          0.755
+        ],
+        [
+          "anatomy-digestive.pdf",
+          128,
+          0.774
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          27,
+          0.709
+        ],
+        [
+          "anatomy-digestive.pdf",
+          6,
+          0.732
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 940,
+      "answer_tokens": 75,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "citation",
+          "keywords"
+        ],
+        "recall": 0.3333333333333333,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cr02",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "seconds": 5.95,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          87,
+          0.787
+        ],
+        [
+          "anatomy-digestive.pdf",
+          170,
+          0.785
+        ],
+        [
+          "anatomy-digestive.pdf",
+          169,
+          0.77
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          88,
+          0.761
+        ],
+        [
+          "anatomy-digestive.pdf",
+          37,
+          0.731
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          91,
+          0.747
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 871,
+      "answer_tokens": 179,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "citation"
+        ],
+        "recall": 0.25,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cd01",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "seconds": 4.82,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          17,
+          0.762
+        ],
+        [
+          "anatomy-digestive.pdf",
+          9,
+          0.814
+        ],
+        [
+          "anatomy-digestive.pdf",
+          15,
+          0.773
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          18,
+          0.748
+        ],
+        [
+          "anatomy-digestive.pdf",
+          11,
+          0.786
+        ],
+        [
+          "anatomy-digestive.pdf",
+          22,
+          0.772
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 974,
+      "answer_tokens": 94,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.3333333333333333,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.3333333333333333,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cd02",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "seconds": 4.65,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          36,
+          0.72
+        ],
+        [
+          "anatomy-digestive.pdf",
+          159,
+          0.698
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          37,
+          0.711
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          53,
+          0.689
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          41,
+          0.701
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          54,
+          0.663
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1037,
+      "answer_tokens": 98,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [
+          "retrieval"
+        ],
+        "recall": 0.5,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cd03",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "seconds": 6.24,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          73,
+          0.713
+        ],
+        [
+          "anatomy-digestive.pdf",
+          169,
+          0.797
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          109,
+          0.708
+        ],
+        [
+          "anatomy-digestive.pdf",
+          182,
+          0.755
+        ],
+        [
+          "anatomy-digestive.pdf",
+          34,
+          0.674
+        ],
+        [
+          "anatomy-digestive.pdf",
+          164,
+          0.704
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 890,
+      "answer_tokens": 127,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.3333333333333333,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cd04",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "seconds": 4.62,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          33,
+          0.741
+        ],
+        [
+          "anatomy-digestive.pdf",
+          128,
+          0.735
+        ],
+        [
+          "anatomy-digestive.pdf",
+          7,
+          0.777
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          29,
+          0.715
+        ],
+        [
+          "anatomy-digestive.pdf",
+          137,
+          0.733
+        ],
+        [
+          "anatomy-digestive.pdf",
+          5,
+          0.759
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1090,
+      "answer_tokens": 52,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "citation",
+          "keywords"
+        ],
+        "recall": 0.5,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cd05",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "seconds": 6.78,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          85,
+          0.732
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          17,
+          0.754
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          18,
+          0.754
+        ],
+        [
+          "anatomy-digestive.pdf",
+          86,
+          0.706
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          20,
+          0.744
+        ],
+        [
+          "anatomy-digestive.pdf",
+          80,
+          0.689
+        ]
+      ],
+      "left_out": [],
+      "prompt_tokens": 1038,
+      "answer_tokens": 212,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "citation"
+        ],
+        "recall": 1.0,
+        "precision": 0.3333333333333333,
+        "obeyed": false
+      }
+    }
+  ]
+}
