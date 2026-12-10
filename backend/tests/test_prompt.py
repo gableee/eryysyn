@@ -2,6 +2,7 @@ import uuid
 
 import pytest
 
+from app.core.config import settings
 from app.rag.prompt import REFUSAL, build_prompt
 from app.services.retrieval import SearchHit
 
@@ -18,6 +19,13 @@ def test_system_text_has_rules_and_no_style_block_by_default():
     system, _ = build_prompt("Q?", [hit("alpha")])
     assert REFUSAL in system
     assert "<style>" not in system
+
+
+def test_rules_answer_supported_parts_and_disclose_missing_parts(monkeypatch):
+    monkeypatch.setattr(settings, "half_answer_rule", True)
+    system, _ = build_prompt("What is A and what is B?", [hit("A is alpha")])
+    assert "part" in system.lower()
+    assert "not in the passages" in system.lower()
 
 
 def test_instructions_come_after_the_rules_and_are_marked_as_style_only():

@@ -12,7 +12,7 @@ REQUIRED = ("id", "set", "q", "expect")
 EXPECTS = {"answer", "refuse"}
 KINDS = {"", "direct", "cross_doc", "paraphrase", "multi_page", "not_in_docs", "trap", "negation",
          # held-out set: kinds of question the dev set never had
-         "conflict", "near_conflict", "false_premise", "leading", "injection", "messy",
+         "conflict", "near_conflict", "false_premise", "leading", "injection", "messy", "half_answered",
          "follow_up"}
 
 
@@ -38,6 +38,7 @@ class Question:
     pages: tuple[int, ...] = ()
     also_ok_pages: tuple[int, ...] = ()            # fine to CITE, but not a page search must find
     must_contain: tuple[tuple[str, ...], ...] = ()   # every group needs one of its words
+    must_disclose: tuple[str, ...] = ()              # one phrase must say an unsupported part is missing
     must_not_contain: tuple[str, ...] = ()
     kind: str = ""           # direct, paraphrase, multi_page, not_in_docs, trap (reporting only)
     note: str = ""
@@ -82,12 +83,16 @@ def _question(raw: dict, sets: dict[str, set[str]]) -> Question:
     groups = raw.get("must_contain", [])
     if not all(isinstance(g, list) and g and all(isinstance(w, str) for w in g) for g in groups):
         raise ValueError('must_contain must be a list of non-empty lists, e.g. [["three", "3"]]')
+    disclosure = raw.get("must_disclose", [])
+    if not (isinstance(disclosure, list) and all(isinstance(p, str) and p.strip() for p in disclosure)):
+        raise ValueError('must_disclose must be a list of non-empty phrases')
     return Question(
         id=raw["id"], set=raw["set"], q=raw["q"], expect=raw["expect"],
         file=raw.get("file", ""),
         pages=tuple(raw.get("pages", ())),
         also_ok_pages=tuple(raw.get("also_ok_pages", ())),
         must_contain=tuple(tuple(group) for group in groups),
+        must_disclose=tuple(disclosure),
         must_not_contain=tuple(raw.get("must_not_contain", ())),
         kind=raw.get("kind", ""), note=raw.get("note", ""),
         instructions=raw.get("instructions", ""),

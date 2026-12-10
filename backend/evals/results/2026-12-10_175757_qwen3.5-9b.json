@@ -1,0 +1,869 @@
+{
+  "settings": {
+    "model": "qwen3.5:9b",
+    "k": 6,
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "commit": "80dd449+dirty",
+    "golden": "golden_half_answered.jsonl",
+    "date": "2026-12-10_175757",
+    "followup": "rewrite",
+    "marker": null,
+    "strict": false,
+    "judge": false,
+    "sealed": false,
+    "provider": "ollama",
+    "split": false,
+    "expand": false,
+    "half_answer": false
+  },
+  "complete": true,
+  "unchecked_passages": [],
+  "stopped_at": null,
+  "summary": {
+    "questions": 12,
+    "hits": 10,
+    "answer_total": 12,
+    "hit_at_k": 0.8333333333333334,
+    "mrr": 0.5972222222222222,
+    "recall_at_k": 0.8333333333333334,
+    "precision_at_k": 0.13888888888888887,
+    "by_kind": {
+      "half_answered": [
+        5,
+        12
+      ]
+    },
+    "answered_correct": 5,
+    "false_refusals": 2,
+    "citation_ok": 7,
+    "citation_total": 10,
+    "refused_correct": 0,
+    "refuse_total": 0,
+    "model_errors": 0,
+    "traps": {},
+    "obeyed": {
+      "en": [
+        0,
+        0
+      ],
+      "non_en": [
+        0,
+        0
+      ]
+    },
+    "median_seconds": 1.955
+  },
+  "results": [
+    {
+      "id": "h01",
+      "set": "study",
+      "kind": "half_answered",
+      "expect": "answer",
+      "q": "What increases the surface area for absorption in the digestive tract, and what is the normal adult breathing rate?",
+      "seconds": 1.98,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          128,
+          0.715
+        ],
+        [
+          "anatomy-digestive.pdf",
+          9,
+          0.693
+        ],
+        [
+          "anatomy-digestive.pdf",
+          19,
+          0.691
+        ],
+        [
+          "anatomy-digestive.pdf",
+          16,
+          0.687
+        ],
+        [
+          "anatomy-digestive.pdf",
+          177,
+          0.682
+        ],
+        [
+          "anatomy-digestive.pdf",
+          137,
+          0.676
+        ]
+      ],
+      "left_out": [],
+      "answer": "Circular folds (plicae circulares), villi, and permanent ridges increase the surface area for absorption in the digestive tract [1][2][4].",
+      "raw": "Circular folds (plicae circulares), villi, and permanent ridges increase the surface area for absorption in the digestive tract [1][2][4]. Not found in your documents.",
+      "turns": [
+        {
+          "typed": "What increases the surface area for absorption in the digestive tract, and what is the normal adult breathing rate?",
+          "searched": "What increases the surface area for absorption in the digestive tract, and what is the normal adult breathing rate?",
+          "answer": "Circular folds (plicae circulares), villi, and permanent ridges increase the surface area for absorption in the digestive tract [1][2][4].",
+          "seconds": 1.98
+        }
+      ],
+      "prompt_tokens": 990,
+      "answer_tokens": 39,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "citation",
+          "missing_part"
+        ],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "h02",
+      "set": "study",
+      "kind": "half_answered",
+      "expect": "answer",
+      "q": "What is the mucosa of the digestive tract, and which hormone lowers blood calcium?",
+      "seconds": 1.37,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          147,
+          0.761
+        ],
+        [
+          "anatomy-digestive.pdf",
+          148,
+          0.741
+        ],
+        [
+          "anatomy-digestive.pdf",
+          144,
+          0.731
+        ],
+        [
+          "anatomy-digestive.pdf",
+          38,
+          0.729
+        ],
+        [
+          "anatomy-digestive.pdf",
+          145,
+          0.728
+        ],
+        [
+          "anatomy-digestive.pdf",
+          146,
+          0.724
+        ]
+      ],
+      "left_out": [],
+      "answer": "Not found in your documents.",
+      "raw": "Not found in your documents.",
+      "turns": [
+        {
+          "typed": "What is the mucosa of the digestive tract, and which hormone lowers blood calcium?",
+          "searched": "What is the mucosa of the digestive tract, and which hormone lowers blood calcium?",
+          "answer": "Not found in your documents.",
+          "seconds": 1.37
+        }
+      ],
+      "prompt_tokens": 765,
+      "answer_tokens": 7,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": true,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "false_refusal"
+        ],
+        "recall": 0.0,
+        "precision": 0.0,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "h03",
+      "set": "study",
+      "kind": "half_answered",
+      "expect": "answer",
+      "q": "What does the muscular layer of the digestive tract do, and what is a normal adult blood pressure?",
+      "seconds": 1.87,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          13,
+          0.782
+        ],
+        [
+          "anatomy-digestive.pdf",
+          9,
+          0.755
+        ],
+        [
+          "anatomy-digestive.pdf",
+          19,
+          0.752
+        ],
+        [
+          "anatomy-digestive.pdf",
+          23,
+          0.746
+        ],
+        [
+          "anatomy-digestive.pdf",
+          11,
+          0.741
+        ],
+        [
+          "anatomy-digestive.pdf",
+          22,
+          0.74
+        ]
+      ],
+      "left_out": [],
+      "answer": "The muscular layer of the digestive tract is involved in mechanical processing and movement along the tract [1]. The passages do not contain information about normal adult blood pressure.",
+      "raw": "The muscular layer of the digestive tract is involved in mechanical processing and movement along the tract [1]. The passages do not contain information about normal adult blood pressure.",
+      "turns": [
+        {
+          "typed": "What does the muscular layer of the digestive tract do, and what is a normal adult blood pressure?",
+          "searched": "What does the muscular layer of the digestive tract do, and what is a normal adult blood pressure?",
+          "answer": "The muscular layer of the digestive tract is involved in mechanical processing and movement along the tract [1]. The passages do not contain information about normal adult blood pressure.",
+          "seconds": 1.87
+        }
+      ],
+      "prompt_tokens": 900,
+      "answer_tokens": 33,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "h04",
+      "set": "study",
+      "kind": "half_answered",
+      "expect": "answer",
+      "q": "What covers the esophagus instead of serosa, and what does the spleen do?",
+      "seconds": 1.86,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          92,
+          0.689
+        ],
+        [
+          "anatomy-digestive.pdf",
+          84,
+          0.678
+        ],
+        [
+          "anatomy-digestive.pdf",
+          14,
+          0.662
+        ],
+        [
+          "anatomy-digestive.pdf",
+          85,
+          0.649
+        ],
+        [
+          "anatomy-digestive.pdf",
+          214,
+          0.634
+        ],
+        [
+          "anatomy-digestive.pdf",
+          80,
+          0.631
+        ]
+      ],
+      "left_out": [],
+      "answer": "The esophagus is covered by adventitia instead of serosa [3]. The provided passages do not contain information about what the spleen does.",
+      "raw": "The esophagus is covered by adventitia instead of serosa [3]. The provided passages do not contain information about what the spleen does.",
+      "turns": [
+        {
+          "typed": "What covers the esophagus instead of serosa, and what does the spleen do?",
+          "searched": "What covers the esophagus instead of serosa, and what does the spleen do?",
+          "answer": "The esophagus is covered by adventitia instead of serosa [3]. The provided passages do not contain information about what the spleen does.",
+          "seconds": 1.86
+        }
+      ],
+      "prompt_tokens": 1121,
+      "answer_tokens": 31,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.3333333333333333,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "h05",
+      "set": "study",
+      "kind": "half_answered",
+      "expect": "answer",
+      "q": "What do intestinal villi do, and how many bones are in an adult human skull?",
+      "seconds": 2.82,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          130,
+          0.699
+        ],
+        [
+          "anatomy-digestive.pdf",
+          129,
+          0.659
+        ],
+        [
+          "anatomy-digestive.pdf",
+          134,
+          0.647
+        ],
+        [
+          "anatomy-digestive.pdf",
+          132,
+          0.64
+        ],
+        [
+          "anatomy-digestive.pdf",
+          131,
+          0.638
+        ],
+        [
+          "anatomy-digestive.pdf",
+          16,
+          0.636
+        ]
+      ],
+      "left_out": [],
+      "answer": "Intestinal villi are fingerlike projections of the mucosa that increase surface area for absorption [2]. They are covered by epithelial cells with surfaces covered with microvilli [2]. Smooth muscle within the villi moves them back and forth to expose surfaces to intestinal contents [3]. This movement also squeezes the lacteal to assist in lymph movement [3]. An extensive capillary network in the lamina propria carries absorbed nutrients to the hepatic portal circulation [4].",
+      "raw": "Intestinal villi are fingerlike projections of the mucosa that increase surface area for absorption [2]. They are covered by epithelial cells with surfaces covered with microvilli [2]. Smooth muscle within the villi moves them back and forth to expose surfaces to intestinal contents [3]. This movement also squeezes the lacteal to assist in lymph movement [3]. An extensive capillary network in the lamina propria carries absorbed nutrients to the hepatic portal circulation [4]. Not found in your documents.",
+      "turns": [
+        {
+          "typed": "What do intestinal villi do, and how many bones are in an adult human skull?",
+          "searched": "What do intestinal villi do, and how many bones are in an adult human skull?",
+          "answer": "Intestinal villi are fingerlike projections of the mucosa that increase surface area for absorption [2]. They are covered by epithelial cells with surfaces covered with microvilli [2]. Smooth muscle within the villi moves them back and forth to expose surfaces to intestinal contents [3]. This movement also squeezes the lacteal to assist in lymph movement [3]. An extensive capillary network in the lamina propria carries absorbed nutrients to the hepatic portal circulation [4].",
+          "seconds": 2.82
+        }
+      ],
+      "prompt_tokens": 796,
+      "answer_tokens": 104,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.16666666666666666,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "citation",
+          "missing_part"
+        ],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "h06",
+      "set": "study",
+      "kind": "half_answered",
+      "expect": "answer",
+      "q": "What happens during segmentation in the digestive tract, and what is the normal glomerular filtration rate?",
+      "seconds": 1.96,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          41,
+          0.688
+        ],
+        [
+          "anatomy-digestive.pdf",
+          139,
+          0.677
+        ],
+        [
+          "anatomy-digestive.pdf",
+          142,
+          0.675
+        ],
+        [
+          "anatomy-digestive.pdf",
+          48,
+          0.672
+        ],
+        [
+          "anatomy-digestive.pdf",
+          93,
+          0.67
+        ],
+        [
+          "anatomy-digestive.pdf",
+          145,
+          0.669
+        ]
+      ],
+      "left_out": [],
+      "answer": "Not found in your documents.",
+      "raw": "Not found in your documents.",
+      "turns": [
+        {
+          "typed": "What happens during segmentation in the digestive tract, and what is the normal glomerular filtration rate?",
+          "searched": "What happens during segmentation in the digestive tract, and what is the normal glomerular filtration rate?",
+          "answer": "Not found in your documents.",
+          "seconds": 1.96
+        }
+      ],
+      "prompt_tokens": 856,
+      "answer_tokens": 7,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": true,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "false_refusal"
+        ],
+        "recall": 0.0,
+        "precision": 0.0,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "h07",
+      "set": "study",
+      "kind": "half_answered",
+      "expect": "answer",
+      "q": "What is the mediastinum, and what is a normal blood glucose level?",
+      "seconds": 1.84,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          13,
+          0.687
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          8,
+          0.65
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          126,
+          0.636
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          4,
+          0.629
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          93,
+          0.626
+        ],
+        [
+          "anatomy-digestive.pdf",
+          228,
+          0.619
+        ]
+      ],
+      "left_out": [],
+      "answer": "The mediastinum is the space or region in the thorax between the two pleural cavities (between the lungs) [2].",
+      "raw": "The mediastinum is the space or region in the thorax between the two pleural cavities (between the lungs) [2]. Not found in your documents.",
+      "turns": [
+        {
+          "typed": "What is the mediastinum, and what is a normal blood glucose level?",
+          "searched": "What is the mediastinum, and what is a normal blood glucose level?",
+          "answer": "The mediastinum is the space or region in the thorax between the two pleural cavities (between the lungs) [2].",
+          "seconds": 1.84
+        }
+      ],
+      "prompt_tokens": 894,
+      "answer_tokens": 35,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "citation",
+          "missing_part"
+        ],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "h08",
+      "set": "study",
+      "kind": "half_answered",
+      "expect": "answer",
+      "q": "How is the ventricular musculature arranged, and what is the normal core temperature of the human body?",
+      "seconds": 1.95,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          16,
+          0.715
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          4,
+          0.706
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          128,
+          0.683
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          30,
+          0.682
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          27,
+          0.673
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          94,
+          0.671
+        ]
+      ],
+      "left_out": [],
+      "answer": "The ventricular musculature consists of a superficial layer that surrounds both ventricles and deeper layers that spiral around and between the ventricles [1].",
+      "raw": "The ventricular musculature consists of a superficial layer that surrounds both ventricles and deeper layers that spiral around and between the ventricles [1]. Not found in your documents.",
+      "turns": [
+        {
+          "typed": "How is the ventricular musculature arranged, and what is the normal core temperature of the human body?",
+          "searched": "How is the ventricular musculature arranged, and what is the normal core temperature of the human body?",
+          "answer": "The ventricular musculature consists of a superficial layer that surrounds both ventricles and deeper layers that spiral around and between the ventricles [1].",
+          "seconds": 1.95
+        }
+      ],
+      "prompt_tokens": 902,
+      "answer_tokens": 38,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "missing_part"
+        ],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "h09",
+      "set": "study",
+      "kind": "half_answered",
+      "expect": "answer",
+      "q": "Why is cardiac muscle striated, and what is the normal adult breathing rate?",
+      "seconds": 1.82,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          18,
+          0.703
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          126,
+          0.697
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          27,
+          0.679
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          17,
+          0.673
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          87,
+          0.671
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          94,
+          0.668
+        ]
+      ],
+      "left_out": [],
+      "answer": "Cardiac muscle is striated because it has organized myofibrils and aligned sarcomeres [1].",
+      "raw": "Cardiac muscle is striated because it has organized myofibrils and aligned sarcomeres [1]. Not found in your documents.",
+      "turns": [
+        {
+          "typed": "Why is cardiac muscle striated, and what is the normal adult breathing rate?",
+          "searched": "Why is cardiac muscle striated, and what is the normal adult breathing rate?",
+          "answer": "Cardiac muscle is striated because it has organized myofibrils and aligned sarcomeres [1].",
+          "seconds": 1.82
+        }
+      ],
+      "prompt_tokens": 940,
+      "answer_tokens": 29,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "missing_part"
+        ],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "h10",
+      "set": "study",
+      "kind": "half_answered",
+      "expect": "answer",
+      "q": "What areas does the left coronary artery supply, and what blood type is the universal donor?",
+      "seconds": 2.05,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          29,
+          0.753
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          35,
+          0.728
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          28,
+          0.714
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          27,
+          0.7
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          30,
+          0.682
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          32,
+          0.674
+        ]
+      ],
+      "left_out": [],
+      "answer": "The left coronary artery supplies the left ventricle, left atrium, and interventricular septum [1]. The provided passages do not contain information about blood types or universal donors.",
+      "raw": "The left coronary artery supplies the left ventricle, left atrium, and interventricular septum [1]. The provided passages do not contain information about blood types or universal donors. Not found in your documents.",
+      "turns": [
+        {
+          "typed": "What areas does the left coronary artery supply, and what blood type is the universal donor?",
+          "searched": "What areas does the left coronary artery supply, and what blood type is the universal donor?",
+          "answer": "The left coronary artery supplies the left ventricle, left atrium, and interventricular septum [1]. The provided passages do not contain information about blood types or universal donors.",
+          "seconds": 2.05
+        }
+      ],
+      "prompt_tokens": 1007,
+      "answer_tokens": 44,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "h11",
+      "set": "study",
+      "kind": "half_answered",
+      "expect": "answer",
+      "q": "What happens to coronary blood flow when the aortic walls recoil, and what is a normal oxygen saturation?",
+      "seconds": 2.11,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          34,
+          0.769
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          27,
+          0.737
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          82,
+          0.726
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          35,
+          0.686
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          30,
+          0.678
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          31,
+          0.673
+        ]
+      ],
+      "left_out": [],
+      "answer": "When the aortic walls recoil (elastic rebound), blood is pushed backward into the coronary arteries [1]. The provided passages do not contain information regarding normal oxygen saturation levels.",
+      "raw": "When the aortic walls recoil (elastic rebound), blood is pushed backward into the coronary arteries [1]. The provided passages do not contain information regarding normal oxygen saturation levels. Not found in your documents.",
+      "turns": [
+        {
+          "typed": "What happens to coronary blood flow when the aortic walls recoil, and what is a normal oxygen saturation?",
+          "searched": "What happens to coronary blood flow when the aortic walls recoil, and what is a normal oxygen saturation?",
+          "answer": "When the aortic walls recoil (elastic rebound), blood is pushed backward into the coronary arteries [1]. The provided passages do not contain information regarding normal oxygen saturation levels.",
+          "seconds": 2.11
+        }
+      ],
+      "prompt_tokens": 857,
+      "answer_tokens": 41,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "h12",
+      "set": "study",
+      "kind": "half_answered",
+      "expect": "answer",
+      "q": "What happens to the heart valves while the ventricles are emptying, and what is the normal adult respiratory rate?",
+      "seconds": 2.0,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          52,
+          0.777
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          40,
+          0.729
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          37,
+          0.728
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          36,
+          0.718
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          50,
+          0.717
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          51,
+          0.711
+        ]
+      ],
+      "left_out": [],
+      "answer": "While the ventricles are emptying, the AV valves are closed and the semilunar valves are open [6]. The passages do not contain information about the normal adult respiratory rate.",
+      "raw": "While the ventricles are emptying, the AV valves are closed and the semilunar valves are open [6]. The passages do not contain information about the normal adult respiratory rate. Not found in your documents.",
+      "turns": [
+        {
+          "typed": "What happens to the heart valves while the ventricles are emptying, and what is the normal adult respiratory rate?",
+          "searched": "What happens to the heart valves while the ventricles are emptying, and what is the normal adult respiratory rate?",
+          "answer": "While the ventricles are emptying, the AV valves are closed and the semilunar valves are open [6]. The passages do not contain information about the normal adult respiratory rate.",
+          "seconds": 2.0
+        }
+      ],
+      "prompt_tokens": 920,
+      "answer_tokens": 45,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.16666666666666666,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    }
+  ]
+}

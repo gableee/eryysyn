@@ -7,6 +7,8 @@ from app.evals.golden import GoldenError, Question, load_golden
 SETS = {"ethics": {"ethics.pdf"}, "d2": {"d2.pdf"}}   # set -> its file names
 ANSWER = {"id": "e01", "set": "ethics", "q": "Why tell customers about risks?", "expect": "answer",
           "file": "ethics.pdf", "pages": [10, 11], "must_contain": [["consent", "informed"], ["risk"]]}
+HALF = {**ANSWER, "id": "h01", "kind": "half_answered",
+        "must_disclose": ["not in the passages", "not mentioned"]}
 REFUSE = {"id": "n01", "set": "ethics", "q": "How do I bake a cake?", "expect": "refuse"}
 
 
@@ -61,6 +63,12 @@ def test_also_ok_pages_are_loaded_as_a_tuple(tmp_path):
 def test_held_out_kinds_are_known(tmp_path, kind):
     (q,) = load_golden(write(tmp_path, {**ANSWER, "kind": kind}), SETS)
     assert q.kind == kind
+
+
+def test_half_answered_questions_load_disclosure_phrases(tmp_path):
+    (q,) = load_golden(write(tmp_path, HALF), SETS)
+    assert q.kind == "half_answered"
+    assert q.must_disclose == ("not in the passages", "not mentioned")
 
 
 def test_instructions_are_empty_unless_given(tmp_path):

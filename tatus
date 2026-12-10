@@ -1,0 +1,13 @@
+ backend/app/core/config.py                              | 10 [32m+++++++++[m[31m-[m
+ backend/app/evals/golden.py                             |  7 [32m++++++[m[31m-[m
+ backend/app/evals/scoring.py                            |  4 [32m+++[m[31m-[m
+ backend/app/rag/prompt.py                               |  8 [32m++++++++[m
+ backend/app/services/chat.py                            | 35 [32m++++++++++++++++++++++++++++++[m[31m-----[m
+ backend/scripts/run_eval.py                             |  9 [32m++++++++[m[31m-[m
+ backend/tests/test_eval_golden.py                       |  8 [32m++++++++[m
+ backend/tests/test_eval_run_eval.py                     | 16 [32m++++++++++++++++[m
+ backend/tests/test_eval_scoring.py                      | 13 [32m+++++++++++++[m
+ backend/tests/test_prompt.py                            |  8 [32m++++++++[m
+ docs/CONTEXT.md                                         |  9 [32m++++++[m[31m---[m
+ docs/superpowers/specs/2026-12-10-query-split-design.md | 37 [32m+++++++++++++++++++++++++++++++++++++[m
+ 12 files changed, 152 insertions(+), 12 deletions(-)

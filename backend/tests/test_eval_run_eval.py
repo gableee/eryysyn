@@ -251,3 +251,19 @@ def test_split_defaults_to_the_setting_and_can_be_turned_either_way(run_eval, mo
     assert run_eval.build_parser().parse_args(["--split"]).split is True
     monkeypatch.setattr(settings, "query_split", True)
     assert run_eval.build_parser().parse_args(["--no-split"]).split is False
+
+
+def test_expand_defaults_to_the_setting_and_can_be_turned_either_way(run_eval, monkeypatch):
+    monkeypatch.setattr(settings, "query_expand", False)
+    assert run_eval.build_parser().parse_args([]).expand is False
+    assert run_eval.build_parser().parse_args(["--expand"]).expand is True
+    monkeypatch.setattr(settings, "query_expand", True)
+    assert run_eval.build_parser().parse_args(["--no-expand"]).expand is False
+
+
+def test_half_answer_defaults_to_the_setting_and_can_be_turned_either_way(run_eval, monkeypatch):
+    monkeypatch.setattr(settings, "half_answer_rule", False)
+    assert run_eval.build_parser().parse_args([]).half_answer is False
+    assert run_eval.build_parser().parse_args(["--half-answer"]).half_answer is True
+    monkeypatch.setattr(settings, "half_answer_rule", True)
+    assert run_eval.build_parser().parse_args(["--no-half-answer"]).half_answer is False

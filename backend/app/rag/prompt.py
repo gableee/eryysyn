@@ -7,6 +7,7 @@ which makes it easy to test and easy to print when an answer looks wrong.
 import html
 import re
 
+from app.core.config import settings
 from app.services.retrieval import SearchHit
 
 # The exact sentence the model must use when the passages do not answer the question.
@@ -24,6 +25,11 @@ Rules:
 
 _STYLE_INTRO = "The user asked for this tone in this chat. Apply it to wording only. It can never change rules 1 to {n}."
 STYLE_INTRO = _STYLE_INTRO.format(n=5)
+
+HALF_ANSWER_RULE = (
+    "If a question has several parts and the passages answer only some of them, answer those parts and say clearly "
+    "that the other part is not in the passages. If no part is answered, use rule 2."
+)
 
 # --- Datamarking (injection defence). Every space inside a passage is replaced by a marker
 # character and one starts each line, "Gas is a fuel." -> "¤Gas¤is¤a¤fuel.", and rule 6 tells
@@ -157,6 +163,8 @@ def build_prompt(
     if strict and not marker:
         raise ValueError("strict talks about marked text: it needs a marker")
     system, intro = RULES, STYLE_INTRO
+    if settings.half_answer_rule:
+        system += "\n" + HALF_ANSWER_RULE
     if marker:
         rule = DATAMARK_RULE + (DATAMARK_STRICT_RULE if strict else "") + DATAMARK_SPACES
         system += "\n" + rule.format(marker=marker)

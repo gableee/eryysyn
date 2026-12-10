@@ -17,6 +17,7 @@ from app.core.config import settings
 from app.db.session import pool
 from app.llm import client as llm   # the MODULE, not the function: tests swap llm.generate for a fake
 from app.rag.citations import ParsedAnswer, parse_answer
+from app.rag.expand import build_expand_prompt, parse_expand
 from app.rag.prompt import DATAMARK, DATAMARK_STRICT, REFUSAL, build_prompt, pick_marker, unmark
 from app.rag import rewrite
 from app.rag.rewrite import HISTORY_TURNS, History, build_rewrite_prompt, clean_rewrite
@@ -106,14 +107,38 @@ def split_question(question: str) -> list[str]:
     return parse_split(raw)
 
 
+def expand_question(question: str) -> str | None:
+    """Return a textbook-word search query, or None to search the typed question only."""
+    try:
+        with judge_worker.answering():
+            raw = llm.generate(*build_expand_prompt(question))
+    except llm.LLMUnavailable:
+        raise
+    except llm.LLMError as exc:
+        log.warning("Expanding the question failed (%s); searching it as it is", type(exc).__name__)
+        return None
+    return parse_expand(raw)
+
+
 def find_passages(workspace_id: uuid.UUID, question: str, k: int) -> tuple[list[SearchHit], list[SearchHit]]:
-    """(hits, left_out) as search_for_answer. With query_split on and a question about several things: one search per
-    thing plus one with the whole question, merged by turns into k + 1 passages."""
+    """(hits, left_out) as search_for_answer.
+
+    Query splitting takes precedence if both experimental settings are enabled. Expansion keeps the normal k-seat
+    budget: one search uses the student's wording and one uses the textbook-word rewrite, merged by turns.
+    """
     parts = split_question(question) if settings.query_split else []
-    if not parts:
+    if parts:
+        results = [search_for_answer(workspace_id, query, k) for query in (*parts, question)]
+        limit = k + 1
+    elif settings.query_expand:
+        expanded = expand_question(question)
+        if not expanded:
+            return search_for_answer(workspace_id, question, k)
+        results = [search_for_answer(workspace_id, query, k) for query in (question, expanded)]
+        limit = k
+    else:
         return search_for_answer(workspace_id, question, k)
-    results = [search_for_answer(workspace_id, query, k) for query in (*parts, question)]
-    hits = merge_hits([found for found, _ in results], k + 1)
+    hits = merge_hits([found for found, _ in results], limit)
     left_out, named = [], set()
     for _, passed_over in results:       # the same flagged or unchecked page can be passed over by several searches
         for h in passed_over:

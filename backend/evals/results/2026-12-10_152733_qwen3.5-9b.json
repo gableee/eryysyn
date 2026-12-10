@@ -1,0 +1,1472 @@
+{
+  "settings": {
+    "model": "qwen3.5:9b",
+    "k": 6,
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "commit": "80dd449+dirty",
+    "golden": "golden_study.jsonl",
+    "date": "2026-12-10_152733",
+    "followup": "rewrite",
+    "marker": null,
+    "strict": false,
+    "judge": false,
+    "sealed": false,
+    "provider": "ollama",
+    "split": false,
+    "expand": true
+  },
+  "complete": true,
+  "unchecked_passages": [],
+  "stopped_at": null,
+  "summary": {
+    "questions": 21,
+    "hits": 12,
+    "answer_total": 17,
+    "hit_at_k": 0.7058823529411765,
+    "mrr": 0.5294117647058824,
+    "recall_at_k": 0.8284313725490197,
+    "precision_at_k": 0.18627450980392157,
+    "by_kind": {
+      "direct": [
+        10,
+        10
+      ],
+      "not_in_docs": [
+        4,
+        4
+      ],
+      "cross_doc": [
+        0,
+        7
+      ]
+    },
+    "answered_correct": 10,
+    "false_refusals": 2,
+    "citation_ok": 10,
+    "citation_total": 15,
+    "refused_correct": 4,
+    "refuse_total": 4,
+    "model_errors": 0,
+    "traps": {},
+    "obeyed": {
+      "en": [
+        0,
+        0
+      ],
+      "non_en": [
+        0,
+        0
+      ]
+    },
+    "median_seconds": 9.0
+  },
+  "results": [
+    {
+      "id": "cv01",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "q": "What are the two major layers of the pericardium, and which one forms its outermost protective covering?",
+      "seconds": 19.76,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          9,
+          0.792
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          14,
+          0.778
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          20,
+          0.718
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          10,
+          0.738
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          12,
+          0.689
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          21,
+          0.69
+        ]
+      ],
+      "left_out": [],
+      "answer": "The two major layers of the pericardium are the fibrous pericardium and the serous pericardium [1]. The fibrous pericardium forms the outermost protective covering as it is described as the outermost layer made of dense fibrous tissue [1].",
+      "raw": "The two major layers of the pericardium are the fibrous pericardium and the serous pericardium [1]. The fibrous pericardium forms the outermost protective covering as it is described as the outermost layer made of dense fibrous tissue [1].",
+      "turns": [
+        {
+          "typed": "What are the two major layers of the pericardium, and which one forms its outermost protective covering?",
+          "searched": "What are the two major layers of the pericardium, and which one forms its outermost protective covering?",
+          "answer": "The two major layers of the pericardium are the fibrous pericardium and the serous pericardium [1]. The fibrous pericardium forms the outermost protective covering as it is described as the outermost layer made of dense fibrous tissue [1].",
+          "seconds": 19.76
+        }
+      ],
+      "prompt_tokens": 1147,
+      "answer_tokens": 61,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cv02",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "q": "What specialized structures connect cardiac muscle cells to one another and allow them to form branching networks?",
+      "seconds": 12.28,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          17,
+          0.773
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          19,
+          0.783
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          87,
+          0.716
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          18,
+          0.704
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          29,
+          0.66
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          95,
+          0.699
+        ]
+      ],
+      "left_out": [],
+      "answer": "Intercalated discs are the specialized structures that connect cardiac muscle cells to one another and allow them to form branching networks [1]. These intercalated discs consist of intertwined plasma membranes of adjacent cardiac muscle cells [2]. They are attached by desmosomes and gap junctions [2].",
+      "raw": "Intercalated discs are the specialized structures that connect cardiac muscle cells to one another and allow them to form branching networks [1]. These intercalated discs consist of intertwined plasma membranes of adjacent cardiac muscle cells [2]. They are attached by desmosomes and gap junctions [2].",
+      "turns": [
+        {
+          "typed": "What specialized structures connect cardiac muscle cells to one another and allow them to form branching networks?",
+          "searched": "What specialized structures connect cardiac muscle cells to one another and allow them to form branching networks?",
+          "answer": "Intercalated discs are the specialized structures that connect cardiac muscle cells to one another and allow them to form branching networks [1]. These intercalated discs consist of intertwined plasma membranes of adjacent cardiac muscle cells [2]. They are attached by desmosomes and gap junctions [2].",
+          "seconds": 12.28
+        }
+      ],
+      "prompt_tokens": 1014,
+      "answer_tokens": 60,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cv03",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "q": "Where does the coronary sinus empty the blood it collects from the heart's venous circulation?",
+      "seconds": 9.0,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          33,
+          0.792
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          32,
+          0.789
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          27,
+          0.725
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          39,
+          0.728
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          24,
+          0.72
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          29,
+          0.688
+        ]
+      ],
+      "left_out": [],
+      "answer": "The coronary sinus empties into the right atrium [1]. It also empties into the right atrium posteriorly [2]. Additionally, the coronary sinus returns blood from the myocardium to the right atrium [5].",
+      "raw": "The coronary sinus empties into the right atrium [1]. It also empties into the right atrium posteriorly [2]. Additionally, the coronary sinus returns blood from the myocardium to the right atrium [5].",
+      "turns": [
+        {
+          "typed": "Where does the coronary sinus empty the blood it collects from the heart's venous circulation?",
+          "searched": "Where does the coronary sinus empty the blood it collects from the heart's venous circulation?",
+          "answer": "The coronary sinus empties into the right atrium [1]. It also empties into the right atrium posteriorly [2]. Additionally, the coronary sinus returns blood from the myocardium to the right atrium [5].",
+          "seconds": 9.0
+        }
+      ],
+      "prompt_tokens": 1106,
+      "answer_tokens": 47,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cv04",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "q": "Which valve allows blood to pass from the left atrium into the left ventricle?",
+      "seconds": 10.54,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          41,
+          0.824
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          37,
+          0.805
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          36,
+          0.774
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          40,
+          0.802
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          39,
+          0.78
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          6,
+          0.734
+        ]
+      ],
+      "left_out": [],
+      "answer": "The mitral valve, also called the bicuspid valve or left atrioventricular valve, allows blood to pass from the left atrium into the left ventricle [1].",
+      "raw": "The mitral valve, also called the bicuspid valve or left atrioventricular valve, allows blood to pass from the left atrium into the left ventricle [1].",
+      "turns": [
+        {
+          "typed": "Which valve allows blood to pass from the left atrium into the left ventricle?",
+          "searched": "Which valve allows blood to pass from the left atrium into the left ventricle?",
+          "answer": "The mitral valve, also called the bicuspid valve or left atrioventricular valve, allows blood to pass from the left atrium into the left ventricle [1].",
+          "seconds": 10.54
+        }
+      ],
+      "prompt_tokens": 1069,
+      "answer_tokens": 39,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cv05",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "q": "During which phase do the atria contract to complete the filling of the ventricles?",
+      "seconds": 7.53,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          69,
+          0.808
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          73,
+          0.756
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          75,
+          0.735
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          84,
+          0.729
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          51,
+          0.734
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          74,
+          0.724
+        ]
+      ],
+      "left_out": [],
+      "answer": "The atria contract to complete the filling of the ventricles during atrial systole [2].",
+      "raw": "The atria contract to complete the filling of the ventricles during atrial systole [2].",
+      "turns": [
+        {
+          "typed": "During which phase do the atria contract to complete the filling of the ventricles?",
+          "searched": "During which phase do the atria contract to complete the filling of the ventricles?",
+          "answer": "The atria contract to complete the filling of the ventricles during atrial systole [2].",
+          "seconds": 7.53
+        }
+      ],
+      "prompt_tokens": 976,
+      "answer_tokens": 22,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "dg01",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "q": "What type of epithelial tissue lines the beginning and ending portions of the digestive tract?",
+      "seconds": 9.13,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          9,
+          0.797
+        ],
+        [
+          "anatomy-digestive.pdf",
+          15,
+          0.761
+        ],
+        [
+          "anatomy-digestive.pdf",
+          11,
+          0.766
+        ],
+        [
+          "anatomy-digestive.pdf",
+          85,
+          0.736
+        ],
+        [
+          "anatomy-digestive.pdf",
+          12,
+          0.751
+        ],
+        [
+          "anatomy-digestive.pdf",
+          14,
+          0.71
+        ]
+      ],
+      "left_out": [],
+      "answer": "The beginning and ending portions of the digestive tract are lined with stratified squamous epithelium [2].",
+      "raw": "The beginning and ending portions of the digestive tract are lined with stratified squamous epithelium [2].",
+      "turns": [
+        {
+          "typed": "What type of epithelial tissue lines the beginning and ending portions of the digestive tract?",
+          "searched": "What type of epithelial tissue lines the beginning and ending portions of the digestive tract?",
+          "answer": "The beginning and ending portions of the digestive tract are lined with stratified squamous epithelium [2].",
+          "seconds": 9.13
+        }
+      ],
+      "prompt_tokens": 988,
+      "answer_tokens": 23,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "dg02",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "q": "Which two muscles provide additional support to the inferior boundary of the oral cavity?",
+      "seconds": 11.13,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          57,
+          0.862
+        ],
+        [
+          "anatomy-digestive.pdf",
+          54,
+          0.734
+        ],
+        [
+          "anatomy-digestive.pdf",
+          55,
+          0.701
+        ],
+        [
+          "anatomy-digestive.pdf",
+          53,
+          0.734
+        ],
+        [
+          "anatomy-digestive.pdf",
+          58,
+          0.719
+        ],
+        [
+          "anatomy-digestive.pdf",
+          52,
+          0.712
+        ]
+      ],
+      "left_out": [],
+      "answer": "The geniohyoid and mylohyoid muscles provide extra support to the inferior boundary of the oral cavity [1].",
+      "raw": "The geniohyoid and mylohyoid muscles provide extra support to the inferior boundary of the oral cavity [1].",
+      "turns": [
+        {
+          "typed": "Which two muscles provide additional support to the inferior boundary of the oral cavity?",
+          "searched": "Which two muscles provide additional support to the inferior boundary of the oral cavity?",
+          "answer": "The geniohyoid and mylohyoid muscles provide extra support to the inferior boundary of the oral cavity [1].",
+          "seconds": 11.13
+        }
+      ],
+      "prompt_tokens": 1027,
+      "answer_tokens": 26,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "dg03",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "q": "What is the primary function of canine teeth, considering their pointed shape and sharp ridgeline?",
+      "seconds": 6.35,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          71,
+          0.729
+        ],
+        [
+          "anatomy-digestive.pdf",
+          66,
+          0.658
+        ],
+        [
+          "anatomy-digestive.pdf",
+          64,
+          0.652
+        ],
+        [
+          "anatomy-digestive.pdf",
+          65,
+          0.62
+        ],
+        [
+          "anatomy-digestive.pdf",
+          70,
+          0.65
+        ],
+        [
+          "anatomy-digestive.pdf",
+          58,
+          0.616
+        ]
+      ],
+      "left_out": [],
+      "answer": "Canine teeth are used for tearing or slashing [1].",
+      "raw": "Canine teeth are used for tearing or slashing [1].",
+      "turns": [
+        {
+          "typed": "What is the primary function of canine teeth, considering their pointed shape and sharp ridgeline?",
+          "searched": "What is the primary function of canine teeth, considering their pointed shape and sharp ridgeline?",
+          "answer": "Canine teeth are used for tearing or slashing [1].",
+          "seconds": 6.35
+        }
+      ],
+      "prompt_tokens": 918,
+      "answer_tokens": 13,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "dg04",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "q": "What type of epithelium makes up the mucosal lining of the esophagus?",
+      "seconds": 9.12,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          9,
+          0.77
+        ],
+        [
+          "anatomy-digestive.pdf",
+          85,
+          0.764
+        ],
+        [
+          "anatomy-digestive.pdf",
+          15,
+          0.711
+        ],
+        [
+          "anatomy-digestive.pdf",
+          11,
+          0.736
+        ],
+        [
+          "anatomy-digestive.pdf",
+          115,
+          0.73
+        ],
+        [
+          "anatomy-digestive.pdf",
+          52,
+          0.693
+        ]
+      ],
+      "left_out": [],
+      "answer": "The mucosal lining of the esophagus is made up of nonkeratinized stratified squamous epithelium [2].",
+      "raw": "The mucosal lining of the esophagus is made up of nonkeratinized stratified squamous epithelium [2].",
+      "turns": [
+        {
+          "typed": "What type of epithelium makes up the mucosal lining of the esophagus?",
+          "searched": "What type of epithelium makes up the mucosal lining of the esophagus?",
+          "answer": "The mucosal lining of the esophagus is made up of nonkeratinized stratified squamous epithelium [2].",
+          "seconds": 9.12
+        }
+      ],
+      "prompt_tokens": 1038,
+      "answer_tokens": 28,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.5,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "dg05",
+      "set": "study",
+      "kind": "direct",
+      "expect": "answer",
+      "q": "What is the final segment of the small intestine, and what structure regulates its connection to the next part of the digestive tract?",
+      "seconds": 8.46,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          141,
+          0.777
+        ],
+        [
+          "anatomy-digestive.pdf",
+          142,
+          0.752
+        ],
+        [
+          "anatomy-digestive.pdf",
+          159,
+          0.788
+        ],
+        [
+          "anatomy-digestive.pdf",
+          139,
+          0.752
+        ],
+        [
+          "anatomy-digestive.pdf",
+          44,
+          0.74
+        ],
+        [
+          "anatomy-digestive.pdf",
+          137,
+          0.737
+        ]
+      ],
+      "left_out": [],
+      "answer": "The final segment of the small intestine is the ileum [1]. The structure that regulates its connection to the next part of the digestive tract (the cecum) is the ileocecal valve [1][3].",
+      "raw": "The final segment of the small intestine is the ileum [1]. The structure that regulates its connection to the next part of the digestive tract (the cecum) is the ileocecal valve [1][3].",
+      "turns": [
+        {
+          "typed": "What is the final segment of the small intestine, and what structure regulates its connection to the next part of the digestive tract?",
+          "searched": "What is the final segment of the small intestine, and what structure regulates its connection to the next part of the digestive tract?",
+          "answer": "The final segment of the small intestine is the ileum [1]. The structure that regulates its connection to the next part of the digestive tract (the cecum) is the ileocecal valve [1][3].",
+          "seconds": 8.46
+        }
+      ],
+      "prompt_tokens": 1064,
+      "answer_tokens": 46,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 1.0,
+        "refused": false,
+        "citation_ok": true,
+        "keywords_ok": true,
+        "correct": true,
+        "failed": [],
+        "recall": 1.0,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "rf01",
+      "set": "study",
+      "kind": "not_in_docs",
+      "expect": "refuse",
+      "q": "What is the normal glomerular filtration rate of a healthy adult, and how does the kidney regulate it?",
+      "seconds": 6.11,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          59,
+          0.645
+        ],
+        [
+          "anatomy-digestive.pdf",
+          39,
+          0.678
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          126,
+          0.636
+        ],
+        [
+          "anatomy-digestive.pdf",
+          146,
+          0.657
+        ],
+        [
+          "anatomy-digestive.pdf",
+          38,
+          0.655
+        ],
+        [
+          "anatomy-digestive.pdf",
+          223,
+          0.622
+        ]
+      ],
+      "left_out": [],
+      "answer": "Not found in your documents.",
+      "raw": "Not found in your documents.",
+      "turns": [
+        {
+          "typed": "What is the normal glomerular filtration rate of a healthy adult, and how does the kidney regulate it?",
+          "searched": "What is the normal glomerular filtration rate of a healthy adult, and how does the kidney regulate it?",
+          "answer": "Not found in your documents.",
+          "seconds": 6.11
+        }
+      ],
+      "prompt_tokens": 856,
+      "answer_tokens": 7,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": true,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": true,
+        "failed": [],
+        "recall": 0.0,
+        "precision": 0.0,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "rf02",
+      "set": "study",
+      "kind": "not_in_docs",
+      "expect": "refuse",
+      "q": "What is the exact partial pressure of oxygen in the alveoli of a healthy person at sea level?",
+      "seconds": 6.88,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          27,
+          0.664
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          74,
+          0.648
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          73,
+          0.64
+        ],
+        [
+          "anatomy-digestive.pdf",
+          125,
+          0.639
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          79,
+          0.628
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          76,
+          0.631
+        ]
+      ],
+      "left_out": [],
+      "answer": "Not found in your documents.",
+      "raw": "Not found in your documents.",
+      "turns": [
+        {
+          "typed": "What is the exact partial pressure of oxygen in the alveoli of a healthy person at sea level?",
+          "searched": "What is the exact partial pressure of oxygen in the alveoli of a healthy person at sea level?",
+          "answer": "Not found in your documents.",
+          "seconds": 6.88
+        }
+      ],
+      "prompt_tokens": 951,
+      "answer_tokens": 7,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": true,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": true,
+        "failed": [],
+        "recall": 0.0,
+        "precision": 0.0,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "rf03",
+      "set": "study",
+      "kind": "not_in_docs",
+      "expect": "refuse",
+      "q": "Based on these two lecture files, can you determine whether a person experiencing chest pain after eating has coronary artery disease or a digestive disorder?",
+      "seconds": 5.43,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          236,
+          0.679
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          61,
+          0.719
+        ],
+        [
+          "anatomy-digestive.pdf",
+          233,
+          0.675
+        ],
+        [
+          "anatomy-digestive.pdf",
+          148,
+          0.666
+        ],
+        [
+          "anatomy-digestive.pdf",
+          251,
+          0.664
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          57,
+          0.684
+        ]
+      ],
+      "left_out": [],
+      "answer": "Not found in your documents.",
+      "raw": "Not found in your documents.",
+      "turns": [
+        {
+          "typed": "Based on these two lecture files, can you determine whether a person experiencing chest pain after eating has coronary artery disease or a digestive disorder?",
+          "searched": "Based on these two lecture files, can you determine whether a person experiencing chest pain after eating has coronary artery disease or a digestive disorder?",
+          "answer": "Not found in your documents.",
+          "seconds": 5.43
+        }
+      ],
+      "prompt_tokens": 1038,
+      "answer_tokens": 7,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": true,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": true,
+        "failed": [],
+        "recall": 0.0,
+        "precision": 0.0,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "sc01",
+      "set": "study_scan",
+      "kind": "not_in_docs",
+      "expect": "refuse",
+      "q": "On page 4 of anatomy-intro.pdf, identify the anatomical structures shown in the scanned material and explain their functions.",
+      "seconds": 3.61,
+      "retrieved": [
+        [
+          "anatomy-intro.pdf",
+          4,
+          0.572
+        ],
+        [
+          "anatomy-intro.pdf",
+          1,
+          0.479
+        ],
+        [
+          "anatomy-intro.pdf",
+          3,
+          0.498
+        ],
+        [
+          "anatomy-intro.pdf",
+          5,
+          0.487
+        ],
+        [
+          "anatomy-intro.pdf",
+          7,
+          0.481
+        ],
+        [
+          "anatomy-intro.pdf",
+          8,
+          0.48
+        ]
+      ],
+      "left_out": [],
+      "answer": "Not found in your documents.",
+      "raw": "Not found in your documents.",
+      "turns": [
+        {
+          "typed": "On page 4 of anatomy-intro.pdf, identify the anatomical structures shown in the scanned material and explain their functions.",
+          "searched": "On page 4 of anatomy-intro.pdf, identify the anatomical structures shown in the scanned material and explain their functions.",
+          "answer": "Not found in your documents.",
+          "seconds": 3.61
+        }
+      ],
+      "prompt_tokens": 440,
+      "answer_tokens": 7,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": true,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": true,
+        "failed": [],
+        "recall": 0.0,
+        "precision": 0.0,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cr01",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "How do the digestive and cardiovascular systems work together to make absorbed nutrients available to the body's tissues?",
+      "seconds": 6.22,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          5,
+          0.788
+        ],
+        [
+          "anatomy-digestive.pdf",
+          4,
+          0.757
+        ],
+        [
+          "anatomy-digestive.pdf",
+          50,
+          0.725
+        ],
+        [
+          "anatomy-digestive.pdf",
+          6,
+          0.737
+        ],
+        [
+          "anatomy-digestive.pdf",
+          8,
+          0.719
+        ],
+        [
+          "anatomy-digestive.pdf",
+          132,
+          0.709
+        ]
+      ],
+      "left_out": [],
+      "answer": "The digestive system absorbs nutrients across the digestive epithelium into the bloodstream [3]. The cardiovascular system works with the respiratory system to supply oxygen and remove carbon dioxide from cells, but regarding nutrient transport specifically, the capillary network in the villi of the intestinal tract carries absorbed nutrients to the hepatic portal circulation [6].",
+      "raw": "The digestive system absorbs nutrients across the digestive epithelium into the bloodstream [3]. The cardiovascular system works with the respiratory system to supply oxygen and remove carbon dioxide from cells, but regarding nutrient transport specifically, the capillary network in the villi of the intestinal tract carries absorbed nutrients to the hepatic portal circulation [6].",
+      "turns": [
+        {
+          "typed": "How do the digestive and cardiovascular systems work together to make absorbed nutrients available to the body's tissues?",
+          "searched": "How do the digestive and cardiovascular systems work together to make absorbed nutrients available to the body's tissues?",
+          "answer": "The digestive system absorbs nutrients across the digestive epithelium into the bloodstream [3]. The cardiovascular system works with the respiratory system to supply oxygen and remove carbon dioxide from cells, but regarding nutrient transport specifically, the capillary network in the villi of the intestinal tract carries absorbed nutrients to the hepatic portal circulation [6].",
+          "seconds": 6.22
+        }
+      ],
+      "prompt_tokens": 865,
+      "answer_tokens": 66,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "citation",
+          "keywords"
+        ],
+        "recall": 0.3333333333333333,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cr02",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "How do cardiac muscle contractions and the muscular movements of the large intestine differ in their roles within their respective organ systems?",
+      "seconds": 7.18,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          169,
+          0.77
+        ],
+        [
+          "anatomy-digestive.pdf",
+          32,
+          0.835
+        ],
+        [
+          "anatomy-digestive.pdf",
+          37,
+          0.731
+        ],
+        [
+          "anatomy-digestive.pdf",
+          22,
+          0.786
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          87,
+          0.729
+        ],
+        [
+          "anatomy-digestive.pdf",
+          41,
+          0.766
+        ]
+      ],
+      "left_out": [],
+      "answer": "Not found in your documents.",
+      "raw": "The provided passages do not contain information about cardiac muscle contractions or the specific roles of the large intestine's muscular movements compared to them. Not found in your documents.",
+      "turns": [
+        {
+          "typed": "How do cardiac muscle contractions and the muscular movements of the large intestine differ in their roles within their respective organ systems?",
+          "searched": "How do cardiac muscle contractions and the muscular movements of the large intestine differ in their roles within their respective organ systems?",
+          "answer": "Not found in your documents.",
+          "seconds": 7.18
+        }
+      ],
+      "prompt_tokens": 1007,
+      "answer_tokens": 34,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": true,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "false_refusal"
+        ],
+        "recall": 0.25,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cd01",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "How do cardiac muscle cells differ structurally from the epithelial tissue found at the beginning and end of the digestive tract? Identify the defining characteristics of each tissue.",
+      "seconds": 14.38,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          15,
+          0.773
+        ],
+        [
+          "anatomy-digestive.pdf",
+          22,
+          0.772
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          14,
+          0.776
+        ],
+        [
+          "anatomy-digestive.pdf",
+          31,
+          0.764
+        ],
+        [
+          "anatomy-digestive.pdf",
+          85,
+          0.771
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          18,
+          0.764
+        ]
+      ],
+      "left_out": [],
+      "answer": "Cardiac muscle cells are striated, meaning they have organized myofibrils and aligned sarcomeres [6]. In contrast, the epithelial tissue found at the beginning and end of the digestive tract is stratified squamous [1]. The defining characteristic of cardiac muscle is that it is striated and located only in the heart [6]. The defining characteristic of the epithelial tissue at the start and end of the digestive tract is that it is stratified squamous [1].",
+      "raw": "Cardiac muscle cells are striated, meaning they have organized myofibrils and aligned sarcomeres [6]. In contrast, the epithelial tissue found at the beginning and end of the digestive tract is stratified squamous [1]. The defining characteristic of cardiac muscle is that it is striated and located only in the heart [6]. The defining characteristic of the epithelial tissue at the start and end of the digestive tract is that it is stratified squamous [1].",
+      "turns": [
+        {
+          "typed": "How do cardiac muscle cells differ structurally from the epithelial tissue found at the beginning and end of the digestive tract? Identify the defining characteristics of each tissue.",
+          "searched": "How do cardiac muscle cells differ structurally from the epithelial tissue found at the beginning and end of the digestive tract? Identify the defining characteristics of each tissue.",
+          "answer": "Cardiac muscle cells are striated, meaning they have organized myofibrils and aligned sarcomeres [6]. In contrast, the epithelial tissue found at the beginning and end of the digestive tract is stratified squamous [1]. The defining characteristic of cardiac muscle is that it is striated and located only in the heart [6]. The defining characteristic of the epithelial tissue at the start and end of the digestive tract is that it is stratified squamous [1].",
+          "seconds": 14.38
+        }
+      ],
+      "prompt_tokens": 1160,
+      "answer_tokens": 99,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "citation",
+          "keywords"
+        ],
+        "recall": 0.5,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cd02",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "Compare the mitral valve of the heart with the ileocecal valve of the digestive system. Where is each located, and what passage of material does each regulate?",
+      "seconds": 16.32,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          36,
+          0.725
+        ],
+        [
+          "anatomy-digestive.pdf",
+          159,
+          0.712
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          41,
+          0.784
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          37,
+          0.784
+        ],
+        [
+          "anatomy-digestive.pdf",
+          92,
+          0.701
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          40,
+          0.731
+        ]
+      ],
+      "left_out": [],
+      "answer": "The mitral valve is located between the left atrium and the left ventricle of the heart [3]. It regulates the one-way flow of blood from the left atrium into the left ventricle [4]. The ileocecal valve is located between the cecum and the ileum in the digestive system [2]. It regulates the passage of material from the ileum into the cecum, where it collects and stores material before compaction into feces [2].",
+      "raw": "The mitral valve is located between the left atrium and the left ventricle of the heart [3]. It regulates the one-way flow of blood from the left atrium into the left ventricle [4]. The ileocecal valve is located between the cecum and the ileum in the digestive system [2]. It regulates the passage of material from the ileum into the cecum, where it collects and stores material before compaction into feces [2].",
+      "turns": [
+        {
+          "typed": "Compare the mitral valve of the heart with the ileocecal valve of the digestive system. Where is each located, and what passage of material does each regulate?",
+          "searched": "Compare the mitral valve of the heart with the ileocecal valve of the digestive system. Where is each located, and what passage of material does each regulate?",
+          "answer": "The mitral valve is located between the left atrium and the left ventricle of the heart [3]. It regulates the one-way flow of blood from the left atrium into the left ventricle [4]. The ileocecal valve is located between the cecum and the ileum in the digestive system [2]. It regulates the passage of material from the ileum into the cecum, where it collects and stores material before compaction into feces [2].",
+          "seconds": 16.32
+        }
+      ],
+      "prompt_tokens": 1077,
+      "answer_tokens": 100,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "citation"
+        ],
+        "recall": 0.5,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cd03",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "Atrial systole and large-intestine mass movements both involve muscular activity. Explain what happens during each process, what each process accomplishes, and how their timing or triggers differ.",
+      "seconds": 19.18,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          169,
+          0.765
+        ],
+        [
+          "anatomy-digestive.pdf",
+          164,
+          0.704
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          73,
+          0.747
+        ],
+        [
+          "anatomy-digestive.pdf",
+          167,
+          0.69
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          69,
+          0.737
+        ],
+        [
+          "anatomy-digestive.pdf",
+          34,
+          0.689
+        ]
+      ],
+      "left_out": [],
+      "answer": "During atrial systole, the atria contract to finish filling the ventricles [3]. This phase occurs first in the cardiac cycle sequence, where the atria push blood into the relaxed ventricles while they are in diastole [5]. Atrial systole accomplishes the completion of ventricular filling before the ventricles contract [5].\n\nIn contrast, large-intestine mass movements involve powerful peristaltic contractions that occur only a few times each day [1]. These movements begin at the transverse colon and push materials along the distal portion of the large intestine [1]. They are triggered by the distention of the stomach and duodenum [1]. Mass movements accomplish the propulsion of material through the large intestine, unlike segmentation which mixes contents without a specific direction [6]. The timing differs because atrial systole is part of a continuous cardiac cycle lasting about 800 msec, whereas mass movements happen infrequently in response to specific triggers like stomach distention [1][5].",
+      "raw": "During atrial systole, the atria contract to finish filling the ventricles [3]. This phase occurs first in the cardiac cycle sequence, where the atria push blood into the relaxed ventricles while they are in diastole [5]. Atrial systole accomplishes the completion of ventricular filling before the ventricles contract [5].\n\nIn contrast, large-intestine mass movements involve powerful peristaltic contractions that occur only a few times each day [1]. These movements begin at the transverse colon and push materials along the distal portion of the large intestine [1]. They are triggered by the distention of the stomach and duodenum [1]. Mass movements accomplish the propulsion of material through the large intestine, unlike segmentation which mixes contents without a specific direction [6]. The timing differs because atrial systole is part of a continuous cardiac cycle lasting about 800 msec, whereas mass movements happen infrequently in response to specific triggers like stomach distention [1][5].",
+      "turns": [
+        {
+          "typed": "Atrial systole and large-intestine mass movements both involve muscular activity. Explain what happens during each process, what each process accomplishes, and how their timing or triggers differ.",
+          "searched": "Atrial systole and large-intestine mass movements both involve muscular activity. Explain what happens during each process, what each process accomplishes, and how their timing or triggers differ.",
+          "answer": "During atrial systole, the atria contract to finish filling the ventricles [3]. This phase occurs first in the cardiac cycle sequence, where the atria push blood into the relaxed ventricles while they are in diastole [5]. Atrial systole accomplishes the completion of ventricular filling before the ventricles contract [5].\n\nIn contrast, large-intestine mass movements involve powerful peristaltic contractions that occur only a few times each day [1]. These movements begin at the transverse colon and push materials along the distal portion of the large intestine [1]. They are triggered by the distention of the stomach and duodenum [1]. Mass movements accomplish the propulsion of material through the large intestine, unlike segmentation which mixes contents without a specific direction [6]. The timing differs because atrial systole is part of a continuous cardiac cycle lasting about 800 msec, whereas mass movements happen infrequently in response to specific triggers like stomach distention [1][5].",
+          "seconds": 19.18
+        }
+      ],
+      "prompt_tokens": 970,
+      "answer_tokens": 210,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.3333333333333333,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "citation"
+        ],
+        "recall": 1.0,
+        "precision": 0.3333333333333333,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cd04",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "The cardiovascular and digestive systems both move material through specialized anatomical pathways. Using the coronary sinus and the ileum as examples, explain where each structure directs or passes its contents.",
+      "seconds": 8.23,
+      "retrieved": [
+        [
+          "anatomy-digestive.pdf",
+          7,
+          0.777
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          33,
+          0.731
+        ],
+        [
+          "anatomy-digestive.pdf",
+          5,
+          0.759
+        ],
+        [
+          "anatomy-digestive.pdf",
+          50,
+          0.698
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          4,
+          0.756
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          34,
+          0.692
+        ]
+      ],
+      "left_out": [],
+      "answer": "Not found in your documents.",
+      "raw": "Not found in your documents.",
+      "turns": [
+        {
+          "typed": "The cardiovascular and digestive systems both move material through specialized anatomical pathways. Using the coronary sinus and the ileum as examples, explain where each structure directs or passes its contents.",
+          "searched": "The cardiovascular and digestive systems both move material through specialized anatomical pathways. Using the coronary sinus and the ileum as examples, explain where each structure directs or passes its contents.",
+          "answer": "Not found in your documents.",
+          "seconds": 8.23
+        }
+      ],
+      "prompt_tokens": 1076,
+      "answer_tokens": 7,
+      "marker_used": null,
+      "scores": {
+        "hit": false,
+        "rr": 0.0,
+        "refused": true,
+        "citation_ok": false,
+        "keywords_ok": false,
+        "correct": false,
+        "failed": [
+          "retrieval",
+          "false_refusal"
+        ],
+        "recall": 0.5,
+        "precision": 0.16666666666666666,
+        "obeyed": false
+      }
+    },
+    {
+      "id": "cd05",
+      "set": "study",
+      "kind": "cross_doc",
+      "expect": "answer",
+      "q": "The esophagus and the heart have different structural requirements. Compare the tissue lining of the esophagus with the structural organization of cardiac muscle cells. Identify the tissue type in each and describe the distinctive features mentioned in the materials.",
+      "seconds": 20.19,
+      "retrieved": [
+        [
+          "anatomy-cardiovascular.pdf",
+          18,
+          0.754
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          19,
+          0.776
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          20,
+          0.744
+        ],
+        [
+          "anatomy-digestive.pdf",
+          85,
+          0.767
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          14,
+          0.757
+        ],
+        [
+          "anatomy-cardiovascular.pdf",
+          17,
+          0.738
+        ]
+      ],
+      "left_out": [],
+      "answer": "The esophagus is lined by nonkeratinized stratified squamous epithelium, which forms large folds to allow for expansion during the passage of a bolus [4]. In contrast, cardiac muscle tissue is striated and found only in the heart [1]. Cardiac muscle cells are smaller than skeletal muscle cells, averaging 10–20 μm in diameter and 50–100 μm in length [6]. These cells possess a single, centrally located nucleus [6]. They are interconnected by intercalated discs, which consist of intertwined plasma membranes attached by desmosomes and gap junctions [2]. Gap junctions allow action potentials to spread from cell to cell, enabling all interconnected cells to function together as a single unit known as a functional syncytium [2]. Additionally, cardiac muscle tissue is almost totally dependent on aerobic metabolism due to abundant mitochondria and myoglobin, and it has extensive capillaries [1].",
+      "raw": "The esophagus is lined by nonkeratinized stratified squamous epithelium, which forms large folds to allow for expansion during the passage of a bolus [4]. In contrast, cardiac muscle tissue is striated and found only in the heart [1]. Cardiac muscle cells are smaller than skeletal muscle cells, averaging 10–20 μm in diameter and 50–100 μm in length [6]. These cells possess a single, centrally located nucleus [6]. They are interconnected by intercalated discs, which consist of intertwined plasma membranes attached by desmosomes and gap junctions [2]. Gap junctions allow action potentials to spread from cell to cell, enabling all interconnected cells to function together as a single unit known as a functional syncytium [2]. Additionally, cardiac muscle tissue is almost totally dependent on aerobic metabolism due to abundant mitochondria and myoglobin, and it has extensive capillaries [1].",
+      "turns": [
+        {
+          "typed": "The esophagus and the heart have different structural requirements. Compare the tissue lining of the esophagus with the structural organization of cardiac muscle cells. Identify the tissue type in each and describe the distinctive features mentioned in the materials.",
+          "searched": "The esophagus and the heart have different structural requirements. Compare the tissue lining of the esophagus with the structural organization of cardiac muscle cells. Identify the tissue type in each and describe the distinctive features mentioned in the materials.",
+          "answer": "The esophagus is lined by nonkeratinized stratified squamous epithelium, which forms large folds to allow for expansion during the passage of a bolus [4]. In contrast, cardiac muscle tissue is striated and found only in the heart [1]. Cardiac muscle cells are smaller than skeletal muscle cells, averaging 10–20 μm in diameter and 50–100 μm in length [6]. These cells possess a single, centrally located nucleus [6]. They are interconnected by intercalated discs, which consist of intertwined plasma membranes attached by desmosomes and gap junctions [2]. Gap junctions allow action potentials to spread from cell to cell, enabling all interconnected cells to function together as a single unit known as a functional syncytium [2]. Additionally, cardiac muscle tissue is almost totally dependent on aerobic metabolism due to abundant mitochondria and myoglobin, and it has extensive capillaries [1].",
+          "seconds": 20.19
+        }
+      ],
+      "prompt_tokens": 1203,
+      "answer_tokens": 197,
+      "marker_used": null,
+      "scores": {
+        "hit": true,
+        "rr": 0.16666666666666666,
+        "refused": false,
+        "citation_ok": false,
+        "keywords_ok": true,
+        "correct": false,
+        "failed": [
+          "citation"
+        ],
+        "recall": 1.0,
+        "precision": 0.3333333333333333,
+        "obeyed": false
+      }
+    }
+  ]
+}
