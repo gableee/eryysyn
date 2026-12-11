@@ -12,10 +12,10 @@ Compare an isolated LangChain implementation with the current native RAG impleme
 4. Implement the smallest adapter possible, reusing the existing database and local model client.
 5. Add an evaluator mode that records `implementation=native|langchain` without changing scoring.
 6. Run the pre-registered frozen and fresh evaluations, including latency and safety checks.
-7. Review failures against source PDFs and record the adopt/keep-native decision.
+7. Review failures against source PDFs and record the adopt/keep-native decision. Agree on specific quality, safety and latency criteria before implementation; an identical retriever is not expected to improve retrieval.
 
 ## Stop conditions
 
 - Dependency or model behavior changes the control inputs.
 - Secrets or real documents would leave the local environment.
-- LangChain cannot meet the written quality, safety, or latency lines.
+- The candidate cannot meet the quality, safety, or latency criteria agreed before the run.

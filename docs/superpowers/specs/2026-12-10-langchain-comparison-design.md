@@ -12,9 +12,9 @@ Measure whether LangChain improves Eryysyn's existing RAG workflow enough to jus
 - Do not change the default application flags during the comparison.
 - Record latency, retrieval quality, answer quality, citation validity, refusal safety, and dependency/runtime cost.
 
-## Pass lines, written before implementation
+## Comparison criteria (draft; revisit before implementation)
 
-LangChain must match or improve the control on answer correctness, valid citations, and refusal safety; improve at least one retrieval measure by a meaningful amount on a fresh held-out set; and add no more than 0.5 seconds median answer time. If it does not pass, keep the native implementation and remove or isolate the experiment.
+An equivalent LangChain wrapper around the same retriever is expected to return the same passages; it should be compared for behavior, safety, maintainability and overhead, not expected to improve retrieval. A different retrieval strategy is a separate experiment: specify the change, a numerical improvement target, latency and safety limits, and a new held-out set before measuring it. See the [retrieval baseline ledger](../../experiments/2026-12-11-retrieval-baselines.md). These criteria are a draft for discussion, not an agreed adoption decision.
 
 ## Comparison shape
 
